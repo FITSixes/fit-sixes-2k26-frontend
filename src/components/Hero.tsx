@@ -1,0 +1,205 @@
+"use client";
+
+import { useRef } from "react";
+import Countdown from "./Countdown";
+import StadiumScene from "./StadiumScene";
+import { ScrollTrigger, clamp, gsap, prefersReducedMotion, useGSAP } from "@/lib/hooks";
+
+const bez = (a: number, b: number, c: number, t: number) => (1 - t) * (1 - t) * a + 2 * (1 - t) * t * b + t * t * c;
+const smooth = (p: number) => {
+  const fly = clamp(p / 0.62);
+  return fly * fly * (3 - 2 * fly);
+};
+
+export default function Hero() {
+  const pinRef = useRef<HTMLDivElement>(null);
+  const heroRef = useRef<HTMLElement>(null);
+  const copyRef = useRef<HTMLDivElement>(null);
+  const logoRef = useRef<HTMLImageElement>(null);
+  const ballRef = useRef<HTMLDivElement>(null);
+  const seamRef = useRef<SVGGElement>(null);
+  const whiteRef = useRef<SVGCircleElement>(null);
+  const trailRef = useRef<SVGSVGElement>(null);
+  const trailPathRef = useRef<SVGPathElement>(null);
+
+  useGSAP(
+    () => {
+      const hero = heroRef.current!,
+        copy = copyRef.current!,
+        logo = logoRef.current!,
+        ball = ballRef.current!,
+        seam = seamRef.current!,
+        white = whiteRef.current!,
+        trail = trailRef.current!,
+        trailPath = trailPathRef.current!;
+      const reduced = prefersReducedMotion();
+
+      if (reduced) {
+        ball.style.display = "none";
+        logo.src = "/images/fit-sixes-home.webp";
+        return;
+      }
+
+      let ballFlight: gsap.core.Timeline | null = null;
+
+      // Measure where the ball sits on the logo and rebuild its flight path for this viewport.
+      const measure = () => {
+        const vw = innerWidth,
+          vh = hero.clientHeight,
+          phone = vw <= 760,
+          size = Math.min(vw, vh) * 0.9;
+        const keep = copy.style.transform;
+        copy.style.transform = "none";
+        const L = logo.getBoundingClientRect(),
+          H = hero.getBoundingClientRect();
+        copy.style.transform = keep;
+
+        const x0 = L.left - H.left + L.width * 0.8755,
+          y0 = L.top - H.top + L.height * (106.5 / 830),
+          bd = L.width * 0.113;
+        const x1 = vw * (phone ? 0.98 : 0.9),
+          y1 = -vh * (phone ? 0.55 : 0.75),
+          x2 = vw * 0.5,
+          y2 = vh * 0.5;
+        const small = bd / (size * 0.98),
+          cover = (1.08 * Math.hypot(vw, vh)) / (size * 0.98);
+
+        ballFlight?.kill();
+        ballFlight = gsap.timeline({ paused: true, defaults: { duration: 1 } });
+        for (const [axis, start, control, end] of [
+          ["x", x0, x1, x2],
+          ["y", y0, y1, y2],
+        ] as const) {
+          // Animate along the curve as an offset so equal start and end coordinates also work.
+          const position = gsap.quickSetter(ball, axis, "px") as (v: number) => void;
+          const curve = { t: 0 };
+          position(start - size / 2);
+          ballFlight.to(
+            curve,
+            { t: 1, ease: smooth, onUpdate: () => position(bez(start, control, end, curve.t) - size / 2) },
+            0,
+          );
+        }
+        ballFlight.fromTo(
+          ball,
+          { scale: small },
+          { scale: cover, ease: (p: number) => Math.pow(clamp((p - 0.12) / 0.86), 3.1) },
+          0,
+        );
+
+        ball.style.setProperty("--ball", size + "px");
+        trail.setAttribute("viewBox", `0 0 ${vw} ${vh}`);
+        trailPath.setAttribute("d", `M${x0} ${y0}Q${x1} ${y1} ${x2} ${y2}`);
+      };
+
+      const paint = (p: number) => {
+        ballFlight?.progress(p, false);
+        const t = smooth(p);
+        seam.setAttribute("transform", `rotate(${(p * 760).toFixed(1)} 100 100)`);
+        seam.style.opacity = String(1 - clamp((p - 0.78) / 0.14));
+        white.setAttribute("opacity", String(clamp((p - 0.72) / 0.2)));
+        trailPath.style.strokeDashoffset = String(1 - t);
+        trail.style.opacity = String(1 - clamp((p - 0.56) / 0.2));
+        hero.style.setProperty("--lights", (0.3 + 0.7 * clamp(p / 0.2)).toFixed(3));
+        const fade = clamp((p - 0.2) / 0.34);
+        copy.style.opacity = String(1 - fade);
+        copy.style.transform = `translateY(${-46 * fade}px)`;
+      };
+
+      ScrollTrigger.create({
+        trigger: pinRef.current,
+        start: "top top",
+        end: "bottom bottom",
+        onUpdate: (self) => paint(self.progress),
+        onRefresh: (self) => {
+          measure();
+          paint(self.progress);
+        },
+      });
+
+      measure();
+      paint(0);
+      return () => ballFlight?.kill();
+    },
+    { scope: heroRef },
+  );
+
+  return (
+    <div ref={pinRef} id="heroPin" className="relative h-[380vh] motion-reduce:h-svh">
+      <section
+        ref={heroRef}
+        aria-label="FIT Sixes 2K26"
+        className="sticky top-0 h-svh overflow-hidden bg-[linear-gradient(180deg,#020b1b_0,#05203f_45%,#0a4476_72%,#0c5fa8_100%)] text-white"
+      >
+        <StadiumScene />
+
+        <div ref={copyRef} className="absolute inset-0 z-4 will-change-[opacity,transform]">
+          <div className="wrap grid h-full grid-cols-1 content-center items-end justify-items-center pt-[88px] pb-[clamp(24px,5vh,56px)] text-center phone:pt-[86px] phone:pb-[18px]">
+            <div className="flex flex-col items-center">
+              <h1 className="m-0 leading-[0]">
+                <img
+                  ref={logoRef}
+                  src="/images/fit-sixes-2k26.webp"
+                  alt="FIT Sixes 2K26"
+                  fetchPriority="high"
+                  onLoad={() => ScrollTrigger.refresh()}
+                  className="mx-auto w-[min(100%,56vh,620px)] [filter:drop-shadow(0_0_30px_rgba(88,199,247,0.55))_drop-shadow(0_18px_30px_rgba(2,11,27,0.6))] phone:w-[min(86vw,44vh)]"
+                />
+              </h1>
+              <div className="relative mt-[clamp(4px,1.6vh,18px)] mb-4 inline-block -rotate-[1.8deg] overflow-hidden rounded-lg border-3 border-white bg-ice px-6 py-[9px] font-display text-[clamp(1.45rem,2.6vw,2.3rem)] leading-none font-extrabold text-night uppercase after:absolute after:inset-0 after:w-[45%] after:animate-shine after:bg-[linear-gradient(100deg,transparent,rgba(255,255,255,0.9),transparent)] after:[transform:translateX(-160%)_skewX(-18deg)] after:content-['']">
+                Date announcing soon
+              </div>
+              <Countdown />
+            </div>
+          </div>
+          <span className="absolute right-[clamp(16px,5vw,76px)] bottom-[22px] z-5 font-semibold text-ice phone:hidden">
+            Scroll to hit the six
+          </span>
+        </div>
+
+        <svg
+          ref={trailRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-7 size-full motion-reduce:hidden"
+        >
+          <path
+            ref={trailPathRef}
+            pathLength={1}
+            strokeDasharray={1}
+            strokeDashoffset={1}
+            className="fill-none stroke-ice stroke-5 drop-shadow-[0_0_9px_var(--color-sky)] [stroke-linecap:round]"
+          />
+        </svg>
+
+        <div
+          ref={ballRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 left-0 z-8 size-(--ball) origin-center"
+        >
+          <svg viewBox="0 0 200 200" className="block size-full overflow-visible drop-shadow-[0_12px_18px_rgba(8,58,99,0.24)]">
+            <defs>
+              <radialGradient id="ballFill" cx="38%" cy="32%" r="72%">
+                <stop offset="0" stopColor="#fff" />
+                <stop offset=".62" stopColor="#f6fbff" />
+                <stop offset=".9" stopColor="#d4ecfa" />
+                <stop offset="1" stopColor="#a9d6f2" />
+              </radialGradient>
+              <clipPath id="ballClip">
+                <circle cx="100" cy="100" r="98" />
+              </clipPath>
+            </defs>
+            <circle cx="100" cy="100" r="98" fill="url(#ballFill)" />
+            <g clipPath="url(#ballClip)">
+              <g ref={seamRef} fill="none" stroke="#0b3f8f" strokeWidth="7" strokeLinecap="round">
+                <path d="M104 0C160 44 164 150 92 200" />
+                <path d="M126 2C182 48 184 154 114 200" />
+                <path d="M148 6C202 54 202 158 136 200" />
+              </g>
+            </g>
+            <circle ref={whiteRef} cx="100" cy="100" r="98" fill="#fff" opacity="0" />
+          </svg>
+        </div>
+      </section>
+    </div>
+  );
+}

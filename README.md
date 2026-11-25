@@ -1,23 +1,28 @@
 # FIT Sixes 2K26
 
-Standalone event landing page based on the approved `design-share/fit-sixes-2k26-design-final.html`. The page includes the scroll-driven stadium hero, seven-photo ring, event statistics, gallery, past winners and 2025 partners.
+Event landing page for FIT Sixes 2K26, built with Next.js (App Router), TypeScript, Tailwind CSS v4 and GSAP. The page includes the scroll-driven stadium hero, the 3D photo ring, event statistics, gallery, past winners and 2025 partners.
 
 ## Run locally
 
-Use Node.js 22.12 or newer and run these commands from this folder.
+Use Node.js 20.9 or newer and run these commands from this folder.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-For a production build, run `npm run build`. The resulting `dist/` directory can be served by a static host such as Cloudflare Pages. Run `npm run preview` to inspect the build locally.
+Open http://localhost:3000. For a production build, run `npm run build`, then `npm start`. Run `npm run typecheck` to check types.
+
+## Deploy to Vercel
+
+Import the repository in Vercel. It detects Next.js automatically, and no settings need changing.
 
 ## Edit the page
 
-- `index.html` contains the page sections, navigation and stadium artwork.
-- `src/site.css` sets the layout, responsive styles and motion preferences.
-- `src/main.js` handles the hero animation, countdown, photo ring, winners and partners.
-- `public/images/` and `public/fonts/` contain the local artwork and fonts. Font licenses are included alongside the fonts.
+- `src/lib/data.ts` holds the content: event date, gallery photos, ring photos, winners, partners, stats and nav links.
+- `src/app/page.tsx` puts the sections together. Each section is a component in `src/components/`.
+- `src/app/globals.css` sets the Tailwind theme (colours, fonts, animations), the `tablet` (≤1040px) and `phone` (≤760px) breakpoints, and a few custom utilities.
+- GSAP drives the hero ball flight (`Hero.tsx`), the gallery parallax (`Gallery.tsx`) and the stat counters (`Stats.tsx`), using ScrollTrigger and `@gsap/react`.
+- `public/images/` contains the artwork. Fonts and their licenses are in `src/app/fonts/` and are loaded with `next/font/local`.
 
-The date is pending. Once confirmed, update the date badge and countdown label in `index.html` and set `EVENT_DATE` in `src/main.js` with the event time and UTC offset. Login, sign-up and registration currently point to the registration section, as in the approved preview.
+The date is pending. Once it is confirmed, set `EVENT_DATE` in `src/lib/data.ts` with the event time and UTC offset, and update the "Date announcing soon" badge in `src/components/Hero.tsx`. Login, sign-up and registration currently point to the registration section.
