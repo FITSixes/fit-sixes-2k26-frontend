@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FIT Sixes 2K26 Design Preview</title>
+    <link rel="stylesheet" href="/fonts/fonts.css" />
+    <link rel="icon" href="/images/fit-sixes-mark.webp" />
+    <link rel="stylesheet" href="/src/site.css" />
+  </head>
+  <body>
+    <header class="nav" id="nav">
+      <a class="nav-logo" href="#home"
+        ><img src="/images/fit-sixes-mark.webp" alt="FIT Sixes home"
+      /></a>
+      <button
+        class="menu"
+        id="menu"
+        type="button"
+        aria-label="Open menu"
+        aria-expanded="false"
+        aria-controls="links"
+        >&#9776;</button
+      >
+      <nav class="links" id="links" aria-label="Main">
+        <a href="#home">Home</a>
+        <a href="#about">About</a>
+        <a href="#winners">Winners</a>
+        <a href="#partners">Partners</a>
+        <a href="#register">How to register</a>
+        <a class="login" href="#register">Login</a>
+        <a class="signup" href="#register">Sign up</a>
+      </nav>
+    </header>
+
+    <main id="home">
+      <div class="hero-pin" id="heroPin">
+        <section class="hero" id="hero" aria-label="FIT Sixes 2K26">
+          <svg
+            class="scene"
+            id="scene"
+            viewBox="0 0 1600 900"
+            preserveAspectRatio="xMidYMax slice"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="beamA" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#e8fbff" stop-opacity=".82" />
+                <stop offset="1" stop-color="#58c7f7" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient id="turf" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#1477c4" />
+                <stop offset="1" stop-color="#07355f" />
+              </linearGradient>
+              <pattern
+                id="crowd"
+                width="15"
+                height="13"
+                patternUnits="userSpaceOnUse"
+              >
+                <circle cx="4" cy="4" r="2.6" fill="#2f7fc0" />
+                <circle cx="11" cy="10" r="2.6" fill="#17578f" />
+              </pattern>
+              <pattern
+                id="mow"
+                width="110"
+                height="120"
+                patternUnits="userSpaceOnUse"
+              >
+                <rect width="55" height="120" fill="#fff" opacity=".06" />
+              </pattern>
+            </defs>
+            <polygon
+              class="beam"
+              points="205,190 -320,760 650,760"
+              fill="url(#beamA)"
+            />
+            <polygon
+              class="beam"
+              points="1395,190 950,760 1920,760"
+              fill="url(#beamA)"
+            />
+            <polygon
+              class="beam"
+              points="520,250 180,720 900,720"
+              fill="url(#beamA)"
+              opacity=".55"
+            />
+            <polygon
+              class="beam"
+              points="1080,250 700,720 1420,720"
+              fill="url(#beamA)"
+              opacity=".55"
+            />
+            <path
+              d="M-40 620C260 430 520 390 800 390s540 40 840 230v140H-40Z"
+              fill="#06284d"
+            />
+            <path
+              d="M-40 650C260 470 520 430 800 430s540 40 840 220v120H-40Z"
+              fill="url(#crowd)"
+            />
+            <path
+              d="M-40 690C280 540 530 505 800 505s520 35 840 185v80H-40Z"
+              fill="#082f59"
+            />
+            <path
+              d="M-40 712C280 570 530 535 800 535s520 35 840 177v60H-40Z"
+              fill="url(#crowd)"
+              opacity=".8"
+            />
+            <g fill="#031126">
+              <rect x="199" y="188" width="12" height="450" />
+              <rect x="1389" y="188" width="12" height="450" />
+              <rect x="514" y="250" width="9" height="180" />
+              <rect x="1077" y="250" width="9" height="180" />
+            </g>
+            <g fill="#eaffff">
+              <rect x="150" y="154" width="110" height="42" rx="4" />
+              <rect x="1340" y="154" width="110" height="42" rx="4" />
+              <rect x="486" y="224" width="66" height="28" rx="3" />
+              <rect x="1049" y="224" width="66" height="28" rx="3" />
+            </g>
+            <g fill="#7bd7fb">
+              <path
+                d="M150 168h110M150 182h110M186 154v42M224 154v42M1340 168h110M1340 182h110M1376 154v42M1414 154v42"
+                stroke="#0c5fa8"
+                stroke-width="2"
+              />
+            </g>
+            <g id="flashes"></g>
+            <ellipse cx="800" cy="1010" rx="1240" ry="430" fill="url(#turf)" />
+            <ellipse cx="800" cy="1010" rx="1240" ry="430" fill="url(#mow)" />
+            <ellipse
+              cx="800"
+              cy="1010"
+              rx="1160"
+              ry="382"
+              fill="none"
+              stroke="#fff"
+              stroke-opacity=".78"
+              stroke-width="4"
+            />
+            <path d="M748 680h104l36 260H712Z" fill="#a9dff6" opacity=".72" />
+            <path d="M738 716h124M722 884h156" stroke="#fff" stroke-width="4" />
+          </svg>
+
+          <div class="hero-copy" id="heroCopy">
+            <div class="wrap hero-grid">
+              <div>
+                <h1 class="hero-mark"
+                  ><img
+                    class="hero-logo"
+                    id="heroLogo" fetchpriority="high"
+                    src="/images/fit-sixes-2k26.webp"
+                    alt="FIT Sixes 2K26"
+                /></h1>
+                <div class="badge">Date announcing soon</div>
+                <div
+                  class="count"
+                  aria-label="Countdown starts when the date is announced"
+                >
+                  <div><small>Days</small><b id="cd-d">--</b></div>
+                  <div><small>Hours</small><b id="cd-h">--</b></div>
+                  <div><small>Minutes</small><b id="cd-m">--</b></div>
+                  <div><small>Seconds</small><b id="cd-s">--</b></div>
+                </div>
+              </div>
+            </div>
+            <span class="scroll-cue">Scroll to hit the six</span>
+          </div>
+
+          <svg id="trail" aria-hidden="true">
+            <path
+              id="trailPath"
+              pathLength="1"
+              stroke-dasharray="1"
+              stroke-dashoffset="1"
+            />
+          </svg>
+          <div class="ball" id="ball" aria-hidden="true">
+            <svg viewBox="0 0 200 200">
+              <defs>
+                <radialGradient id="ballFill" cx="38%" cy="32%" r="72%">
+                  <stop offset="0" stop-color="#fff" />
+                  <stop offset=".62" stop-color="#f6fbff" />
+                  <stop offset=".9" stop-color="#d4ecfa" />
+                  <stop offset="1" stop-color="#a9d6f2" />
+                </radialGradient>
+                <clipPath id="ballClip">
+                  <circle cx="100" cy="100" r="98" />
+                </clipPath>
+              </defs>
+              <circle cx="100" cy="100" r="98" fill="url(#ballFill)" />
+              <g clip-path="url(#ballClip)">
+                <g
+                  id="seam"
+                  fill="none"
+                  stroke="#0b3f8f"
+                  stroke-width="7"
+                  stroke-linecap="round"
+                >
+                  <path d="M104 0C160 44 164 150 92 200" />
+                  <path d="M126 2C182 48 184 154 114 200" />
+                  <path d="M148 6C202 54 202 158 136 200" />
+                </g>
+              </g>
+              <circle
+                id="ballWhite"
+                cx="100"
+                cy="100"
+                r="98"
+                fill="#fff"
+                opacity="0"
+              />
+            </svg>
+          </div>
+        </section>
+      </div>
+
+      <section class="intro" id="about">
+        <div class="marquee" aria-hidden="true"
+          ><div
+            ><span>Cricket fiesta 2K26</span><span>Cricket fiesta 2K26</span
+            ><span>Cricket fiesta 2K26</span
+            ><span>Cricket fiesta 2K26</span></div
+          ></div
+        >
+        <div class="wrap intro-grid">
+          <div>
+            <h2 class="big">Where campus meets the industry</h2>
+            <p
+              >The annual six-a-side cricket tournament of the Faculty of
+              Information Technology, University of Moratuwa. Undergraduates
+              take on industry giants in a day of friendly rivalry, mini-games,
+              fun activities and an after-party celebration.</p
+            >
+          </div>
+          <div class="ring-wrap" data-logo="/images/fit-sixes-mark.webp">
+            <div class="ring-stage" id="ringStage"
+              ><div
+                class="ring"
+                id="ring"
+                role="group"
+                aria-roledescription="carousel"
+                aria-label="FIT Sixes moments"
+              ></div
+            ></div>
+            <div class="ring-ctrl"
+              ><button id="ringPrev" type="button" aria-label="Previous photo"
+                >&#8249;</button
+              ><button id="ringNext" type="button" aria-label="Next photo"
+                >&#8250;</button
+              ></div
+            >
+            <p class="sr" id="ringLive" aria-live="polite"></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="stack" aria-label="FIT Sixes in numbers">
+        <div class="stat"
+          ><strong data-count="1000">1,000+</strong
+          ><span>Undergraduates</span></div
+        >
+        <div class="stat"
+          ><strong data-count="50">50+</strong><span>Matches</span></div
+        >
+        <div class="stat"
+          ><strong data-count="30">30+</strong><span>Companies</span></div
+        >
+      </section>
+
+      <section class="gallery" id="gallery">
+        <h2 class="big">More than cricket</h2>
+        <div class="gal-grid" id="galGrid">
+          <div class="col"
+            ><img
+              src="/images/players-high-fiving.webp"
+              alt="Players high-fiving"
+              loading="lazy" /><img
+              src="/images/batters-running-between-wickets.webp"
+              alt="Batters running between wickets"
+              loading="lazy" /><img
+              src="/images/fireworks-at-night.webp"
+              alt="Fireworks at night"
+              loading="lazy" /><img
+              src="/images/a-guest-with-two-costumed-mascots.webp"
+              alt="A guest with two costumed mascots"
+              loading="lazy"
+          /></div>
+          <div class="col"
+            ><img
+              src="/images/players-setting-the-field.webp"
+              alt="Players setting the field"
+              loading="lazy" /><img
+              src="/images/tournament-trophies.webp"
+              alt="Tournament trophies"
+              loading="lazy" /><img
+              src="/images/teammates-celebrating.webp"
+              alt="Teammates celebrating"
+              loading="lazy" /><img
+              src="/images/commentators-at-the-stand.webp"
+              alt="Commentators at the stand"
+              loading="lazy" /><img
+              src="/images/stumps-on-the-pitch.webp"
+              alt="Stumps on the pitch"
+              loading="lazy"
+          /></div>
+          <div class="col"
+            ><img
+              src="/images/a-team-walking-onto-the-ground.webp"
+              alt="A team walking onto the ground"
+              loading="lazy" /><img
+              src="/images/a-giant-fit-sixes-bat-at-the-venue.webp"
+              alt="A giant FIT Sixes bat at the venue"
+              loading="lazy" /><img
+              src="/images/players-shaking-hands.webp"
+              alt="Players shaking hands"
+              loading="lazy" /><img
+              src="/images/a-speaker-at-the-ceremony.webp"
+              alt="A speaker at the ceremony"
+              loading="lazy"
+          /></div>
+        </div>
+      </section>
+
+      <section class="winners" id="winners">
+        <div class="wrap">
+          <div class="win-head"
+            ><h2 class="big">Winners</h2
+            ><div class="arrows"
+              ><button id="winPrev" type="button" aria-label="Previous winners"
+                >&#8249;</button
+              ><button id="winNext" type="button" aria-label="Next winners"
+                >&#8250;</button
+              ></div
+            ></div
+          >
+          <div class="flow" id="flow"></div>
+          <div class="dots" id="dots"></div>
+        </div>
+      </section>
+
+      <section class="partners" id="partners">
+        <div class="wrap">
+          <div class="reveal">
+            <div class="orbit"
+              ><div class="plate" id="plate"
+                ><img
+                  id="plateImg" loading="lazy"
+                  src="/images/cloud-solutions-international.webp"
+                  alt="Cloud Solutions International" /></div
+            ></div>
+            <div class="tier-copy" aria-live="polite"
+              ><p>Our 2025 partners</p><h3 id="tier">Platinum partner</h3
+              ><span class="tier-name" id="partner"
+                >Cloud Solutions International</span
+              ></div
+            >
+          </div>
+          <div class="thumbs" id="thumbs"></div>
+        </div>
+      </section>
+
+      <section class="cta" id="register">
+        <div class="wrap"
+          ><h2 class="big">Bring your squad</h2
+          ><a href="#register">Register your team</a></div
+        >
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap foot">
+        <div
+          ><img
+            class="foot-fit"
+            src="/images/it-faculty-students-union.webp"
+            alt="IT Faculty Students' Union"
+            loading="lazy"
+          /><b>Proudly presented by</b><br /><small
+            >IT Faculty Students' Union of University of Moratuwa</small
+          ></div
+        >
+        <div class="foot-mid"
+          ><img
+            src="/images/fit-sixes-mark.webp"
+            alt="FIT Sixes"
+            loading="lazy"
+          /><small>Design preview, not the live site</small></div
+        >
+        <div class="foot-social"
+          >Follow us
+          <div class="socials">
+            <a
+              href="https://web.facebook.com/fitsixes"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Facebook"
+              ><svg viewBox="0 0 24 24">
+                <path
+                  d="M14 8.5V6.8c0-.8.5-1 1-1h2V2.2h-3c-3 0-4.3 2-4.3 4.3v2H7.5V12h2.2v9.8H14V12h2.7l.4-3.5Z"
+                /></svg
+            ></a>
+            <a
+              href="https://www.instagram.com/fitsixescricketfiesta"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Instagram"
+              ><svg viewBox="0 0 24 24">
+                <path
+                  d="M7.5 2h9A5.5 5.5 0 0 1 22 7.5v9a5.5 5.5 0 0 1-5.5 5.5h-9A5.5 5.5 0 0 1 2 16.500v-9A5.5 5.5 0 0 1 7.500 2Zm0 2A3.500 3.500 0 0 0 4 7.500v9A3.500 3.500 0 0 0 7.500 20h9a3.500 3.500 0 0 0 3.500-3.500v-9A3.500 3.500 0 0 0 16.500 4Zm4.500 3a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm5.300-3.300a1.200 1.200 0 1 1 0 2.400 1.200 1.200 0 0 1 0-2.400Z"
+                /></svg
+            ></a>
+            <a
+              href="https://www.tiktok.com/@fitsixescricketfiesta"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="TikTok"
+              ><svg viewBox="0 0 24 24">
+                <path
+                  d="M19.590 6.690a4.830 4.830 0 0 1-3.770-4.250V2h-3.450v13.670a2.890 2.890 0 0 1-5.200 1.740 2.890 2.890 0 0 1 2.310-4.640c.3 0 .6.040.88.130V9.400a6.840 6.840 0 0 0-1-.050A6.330 6.330 0 0 0 5 20.100a6.340 6.340 0 0 0 10.860-4.430v-7a8.160 8.160 0 0 0 4.770 1.520v-3.400a4.850 4.850 0 0 1-1.040-.1Z"
+                /></svg
+            ></a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
