@@ -1,0 +1,156 @@
+@import "tailwindcss";
+
+/* Breakpoints match the original design: max-width 1040px and 760px. */
+@custom-variant tablet (@media (max-width: 1040px));
+@custom-variant phone (@media (max-width: 760px));
+
+@theme {
+  --color-night: #04162e;
+  --color-deep: #072a52;
+  --color-blue: #0c5fa8;
+  --color-sky: #58c7f7;
+  --color-ice: #c9f1ff;
+  --color-text: #083a63;
+  --color-azure: #0b7fd1;
+  --color-air: #bfe9ff;
+  --color-pale: #eaf7ff;
+  --color-line: #2c9be0;
+  --color-sea: #1688d8;
+  --color-ocean: #0a6fb8;
+  --color-slate: #47708f;
+
+  --font-sans: var(--font-barlow), system-ui, sans-serif;
+  --font-display: var(--font-big-shoulders), Impact, sans-serif;
+
+  --animate-flash: flash 3.6s infinite;
+  --animate-shine: shine 3.4s ease-in-out infinite;
+  --animate-run: run 26s linear infinite;
+  --animate-spin-slow: spin 26s linear infinite;
+  --animate-sway: sway 9s ease-in-out infinite alternate;
+  --animate-breathe: breathe 4.5s ease-in-out infinite alternate;
+
+  --ease-card: cubic-bezier(0.2, 0.9, 0.2, 1);
+  --ease-ring: cubic-bezier(0.22, 0.8, 0.24, 1);
+
+  @keyframes flash {
+    0%,
+    92%,
+    100% {
+      opacity: 0;
+    }
+    95% {
+      opacity: 1;
+    }
+  }
+  @keyframes shine {
+    55%,
+    100% {
+      transform: translateX(330%) skewX(-18deg);
+    }
+  }
+  @keyframes run {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes sway {
+    from {
+      transform: rotate(var(--a));
+    }
+    to {
+      transform: rotate(var(--b));
+    }
+  }
+  @keyframes breathe {
+    from {
+      opacity: 0.82;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 92px;
+    background: var(--color-white);
+    overflow-x: clip;
+  }
+  body {
+    background: var(--color-white);
+    color: var(--color-text);
+    font:
+      400 1.08rem/1.55 var(--font-sans);
+    overflow-x: clip;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-azure);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+/* Page container. */
+@utility wrap {
+  width: min(1360px, 100%);
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 56px);
+}
+
+/* Display heading used for section titles. */
+@utility big {
+  font-family: var(--font-display);
+  font-weight: 900;
+  text-transform: uppercase;
+  line-height: 0.88;
+  letter-spacing: 0.002em;
+}
+
+/* Barcode stripes on the photo passes. */
+@utility barcode {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-text) 0 3px,
+    transparent 3px 5px,
+    var(--color-text) 5px 6px,
+    transparent 6px 10px,
+    var(--color-text) 10px 14px,
+    transparent 14px 17px
+  );
+}
+
+/* Holographic sheen on the front photo pass. */
+@utility foil {
+  background:
+    radial-gradient(circle at 40% 30%, rgba(255, 255, 255, 0.95), transparent 34%),
+    linear-gradient(
+      115deg,
+      rgba(88, 199, 247, 0.6),
+      rgba(255, 180, 240, 0.36),
+      rgba(190, 255, 230, 0.5),
+      rgba(88, 199, 247, 0.6)
+    );
+}
+
+/* Tick-mark ring around the partner logo. */
+@utility orbit-ticks {
+  background: repeating-conic-gradient(var(--color-azure) 0 0.55deg, transparent 0.55deg 6deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 13px), #000 calc(100% - 12px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 13px), #000 calc(100% - 12px));
+}
