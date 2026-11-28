@@ -1,3 +1,6 @@
+import Link from "next/link";
+import type { EventConfig } from "@/lib/types";
+
 const SOCIALS = [
   {
     label: "Facebook",
@@ -16,7 +19,7 @@ const SOCIALS = [
   },
 ];
 
-export default function Footer() {
+export default function Footer({ eventConfig }: { eventConfig: EventConfig }) {
   return (
     <footer className="bg-pale py-[26px] text-text">
       <div className="wrap grid grid-cols-3 items-center gap-5 phone:grid-cols-1 phone:justify-items-center phone:text-center">
@@ -32,9 +35,26 @@ export default function Footer() {
           <small>IT Faculty Students&apos; Union of University of Moratuwa</small>
         </div>
 
-        <div className="text-center phone:order-first">
-          <img src="/images/fit-sixes-mark.webp" alt="FIT Sixes" loading="lazy" className="mx-auto mb-1.5 w-[150px]" />
-          <small className="text-[0.86rem]">Design preview, not the live site</small>
+        <div className="flex flex-col items-center gap-1.5 text-center phone:order-first">
+          <img src="/images/fit-sixes-mark.webp" alt="FIT Sixes" loading="lazy" className="mx-auto mb-1 w-[150px]" />
+          {eventConfig.isPreviewMode === true && eventConfig.previewNoticeText && (
+            <small className="text-[0.86rem]">{eventConfig.previewNoticeText}</small>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[0.9rem] font-semibold">
+            <Link href="/how-to-register" className="text-azure hover:underline">
+              How to register
+            </Link>
+            {eventConfig.contactEmail && (
+              <a href={`mailto:${eventConfig.contactEmail}`} className="text-slate hover:text-azure hover:underline">
+                {eventConfig.contactEmail}
+              </a>
+            )}
+            {eventConfig.contactPhone && (
+              <a href={`tel:${eventConfig.contactPhone}`} className="text-slate hover:text-azure hover:underline">
+                {eventConfig.contactPhone}
+              </a>
+            )}
+          </div>
         </div>
 
         <div className="justify-self-end text-center font-display text-[1.7rem] leading-none font-extrabold uppercase phone:justify-self-center">

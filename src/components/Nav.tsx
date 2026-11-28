@@ -1,31 +1,62 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useAuth } from "@/lib/auth";
 import { NAV_LINKS } from "@/lib/data";
 import { ScrollTrigger, clamp, prefersReducedMotion, useGSAP } from "@/lib/hooks";
 
 export default function Nav() {
+  const pathname = usePathname();
+  const isHome = pathname === "/";
+  const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
-  const [solid, setSolid] = useState(false);
-  const [showLogo, setShowLogo] = useState(false);
+  const [scrollSolid, setScrollSolid] = useState(false);
+  const [scrollShowLogo, setScrollShowLogo] = useState(false);
 
   // The nav turns solid near the end of the hero and shows its logo part way through.
-  useGSAP(() => {
-    const update = () => {
-      const pin = document.getElementById("heroPin");
-      if (!pin) return;
-      const vh = innerHeight;
-      const range = pin.offsetHeight - vh;
-      const y = scrollY;
-      const p = prefersReducedMotion() ? 0 : clamp(y / Math.max(1, range));
-      setSolid(p > 0.84 || y > range - vh * 0.04);
-      setShowLogo(y > range * 0.42);
-    };
-    ScrollTrigger.create({ start: 0, end: "max", onUpdate: update, onRefresh: update });
-    update();
-  });
+  useGSAP(
+    () => {
+      if (!isHome) {
+        setScrollSolid(true);
+        setScrollShowLogo(true);
+        return;
+      }
+      const update = () => {
+        const pin = document.getElementById("heroPin");
+        if (!pin) {
+          setScrollSolid(false);
+          setScrollShowLogo(false);
+          return;
+        }
+        const vh = innerHeight;
+        const range = pin.offsetHeight - vh;
+        const y = scrollY;
+        const p = prefersReducedMotion() ? 0 : clamp(y / Math.max(1, range));
+        setScrollSolid(p > 0.84 || y > range - vh * 0.04);
+        setScrollShowLogo(y > range * 0.42);
+      };
+      ScrollTrigger.create({ start: 0, end: "max", onUpdate: update, onRefresh: update });
+      update();
+    },
+    { dependencies: [isHome], revertOnUpdate: true },
+  );
 
+  const solid = !isHome || scrollSolid;
+  const showLogo = !isHome || scrollShowLogo;
   const close = () => setOpen(false);
+  const dashboardHref =
+    user && (user.role === "REVIEWER" || user.role === "ADMIN") ? "/admin" : "/dashboard";
+
+  const handleLogout = async () => {
+    close();
+    try {
+      await logout();
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+  };
 
   const linkHover = solid ? "hover:text-azure" : "hover:text-sky";
   const btnBase =
@@ -43,12 +74,12 @@ export default function Nav() {
         solid ? "bg-white/95 text-text shadow-[0_1px_0_rgba(11,127,209,0.2)]" : "text-white"
       }`}
     >
-      <a
-        href="#home"
+      <Link
+        href="/#home"
         className={`transition-opacity duration-250 ${showLogo ? "opacity-100" : "pointer-events-none opacity-0"}`}
       >
         <img src="/images/fit-sixes-mark.webp" alt="FIT Sixes home" className="h-[clamp(62px,6.6vw,84px)] w-auto" />
-      </a>
+      </Link>
 
       <button
         type="button"
@@ -74,16 +105,29 @@ export default function Nav() {
         }`}
       >
         {NAV_LINKS.map((l) => (
-          <a key={l.label} href={l.href} className={linkHover}>
+          <Link key={l.label} href={l.href} className={linkHover}>
             {l.label}
-          </a>
+          </Link>
         ))}
-        <a href="#register" className={`${btnBase} ${login}`}>
-          Login
-        </a>
-        <a href="#register" className={`${btnBase} ${signup}`}>
-          Sign up
-        </a>
+        {user ? (
+          <>
+            <Link href={dashboardHref} className={`${btnBase} ${login}`}>
+              Dashboard
+            </Link>
+            <button type="button" onClick={handleLogout} className={`${btnBase} ${signup}`}>
+              Logout
+            </button>
+          </>
+        ) : (
+          <>
+            <Link href="/login" className={`${btnBase} ${login}`}>
+              Login
+            </Link>
+            <Link href="/signup" className={`${btnBase} ${signup}`}>
+              Sign up
+            </Link>
+          </>
+        )}
       </nav>
     </header>
   );

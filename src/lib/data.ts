@@ -62,9 +62,9 @@ export const STATS = [
 ];
 
 export const NAV_LINKS = [
-  { href: "#home", label: "Home" },
-  { href: "#about", label: "About" },
-  { href: "#winners", label: "Winners" },
-  { href: "#partners", label: "Partners" },
-  { href: "#register", label: "How to register" },
+  { href: "/#home", label: "Home" },
+  { href: "/#about", label: "About" },
+  { href: "/#winners", label: "Winners" },
+  { href: "/#partners", label: "Partners" },
+  { href: "/how-to-register", label: "How to register" },
 ];

@@ -1,15 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { RING_PHOTOS } from "@/lib/data";
 import { prefersReducedMotion } from "@/lib/hooks";
+import type { MediaItem } from "@/lib/types";
 
-const N = RING_PHOTOS.length;
-const STEP = 360 / N;
 const OPACITY = [1, 0.85, 0.42, 0.18];
-const mod = (n: number) => ((n % N) + N) % N;
 
-export default function PhotoRing() {
+export default function PhotoRing({ photos }: { photos: MediaItem[] }) {
+  const N = photos.length;
+  const STEP = N > 0 ? 360 / N : 0;
   const wrapRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
   const [turn, setTurn] = useState(0);
@@ -26,6 +25,10 @@ export default function PhotoRing() {
 
   // Radius depends on the card width, which changes with the viewport.
   useEffect(() => {
+    if (N <= 2) {
+      setRadius(0);
+      return;
+    }
     const layout = () => {
       const cw = ringRef.current?.offsetWidth ?? 0;
       setRadius(Math.round((cw / 2 / Math.tan(Math.PI / N)) * 1.38));
@@ -33,11 +36,12 @@ export default function PhotoRing() {
     layout();
     addEventListener("resize", layout);
     return () => removeEventListener("resize", layout);
-  }, []);
+  }, [N]);
 
   // Autoplay while visible and not hovered or focused.
   useEffect(() => {
-    const wrap = wrapRef.current!;
+    const wrap = wrapRef.current;
+    if (!wrap || N <= 1) return;
     const io = new IntersectionObserver(
       (es) => es.forEach((e) => (e.isIntersecting ? paused.current.delete("off") : paused.current.add("off"))),
       { threshold: 0.25 },
@@ -51,9 +55,15 @@ export default function PhotoRing() {
       io.disconnect();
       clearInterval(id);
     };
-  }, [go]);
+  }, [go, N]);
 
-  const active = mod(turn);
+  if (N === 0) {
+    return null;
+  }
+
+  const active = ((turn % N) + N) % N;
+  const activePhoto = photos[active];
+  const activeAlt = activePhoto?.alt || activePhoto?.altText || "Tournament moment";
 
   return (
     <div
@@ -67,6 +77,7 @@ export default function PhotoRing() {
       <div
         className="relative grid h-[calc(var(--cw)*16/9+48px)] w-full touch-pan-y place-items-center perspective-[1300px] select-none"
         onKeyDown={(e) => {
+          if (N <= 1) return;
           if (e.key === "ArrowRight") {
             go(1);
             e.preventDefault();
@@ -81,7 +92,7 @@ export default function PhotoRing() {
           swiped.current = false;
         }}
         onPointerUp={(e) => {
-          if (startX.current === null) return;
+          if (startX.current === null || N <= 1) return;
           const dx = e.clientX - startX.current;
           startX.current = null;
           if (Math.abs(dx) > 40) {
@@ -99,19 +110,22 @@ export default function PhotoRing() {
           className="relative aspect-[9/16] w-(--cw) transition-transform duration-900 ease-ring transform-3d"
           style={{ transform: `translateZ(${-radius}px) rotateX(-5deg) rotateY(${-turn * STEP}deg)` }}
         >
-          {RING_PHOTOS.map((photo, i) => {
+          {photos.map((photo, i) => {
+            const src = photo.src || photo.url || photo.imageUrl || "";
+            const alt = photo.alt || photo.altText || "";
             let d = Math.abs(i - active);
             d = Math.min(d, N - d);
             const front = d === 0;
+            const opacity = OPACITY[Math.min(d, OPACITY.length - 1)];
             return (
               <button
-                key={photo.src}
+                key={photo.id ?? `${src}-${i}`}
                 type="button"
-                aria-label={`Show photo ${i + 1} of ${N}: ${photo.alt}`}
+                aria-label={`Show photo ${i + 1} of ${N}: ${alt}`}
                 aria-current={front}
                 tabIndex={front ? 0 : -1}
                 onClick={() => {
-                  if (swiped.current) return;
+                  if (swiped.current || N <= 1) return;
                   let k = (i - active + N) % N;
                   if (k > N / 2) k -= N;
                   go(k || 1);
@@ -119,7 +133,7 @@ export default function PhotoRing() {
                 className="absolute inset-0 flex flex-col overflow-hidden rounded-md bg-white text-left text-text shadow-[0_22px_44px_rgba(11,127,209,0.24),0_0_0_1px_rgba(11,127,209,0.2)] transition-[opacity,filter] duration-900 focus-visible:-outline-offset-3"
                 style={{
                   transform: `rotateY(${i * STEP}deg) translateZ(${radius}px)`,
-                  opacity: OPACITY[d],
+                  opacity,
                   filter: d ? `brightness(${(1 - d * 0.1).toFixed(2)})${d > 1 ? ` blur(${d - 1}px)` : ""}` : "none",
                 }}
               >
@@ -128,14 +142,14 @@ export default function PhotoRing() {
                   <b className="font-display text-[1.75rem] leading-none font-black">2K26</b>
                 </div>
                 <img
-                  src={photo.src}
+                  src={src}
                   alt=""
                   loading="lazy"
                   draggable={false}
                   className="h-[63%] w-full flex-none object-cover"
                 />
                 <div className="flex flex-1 items-center gap-2.5 bg-pale px-3 py-2">
-                  <small className="flex-1 text-[0.84rem] leading-[1.15] font-bold">{photo.alt}</small>
+                  <small className="flex-1 text-[0.84rem] leading-[1.15] font-bold">{alt}</small>
                   <div className="barcode h-[34px] flex-[0_0_36%]" />
                 </div>
                 <div
@@ -149,25 +163,27 @@ export default function PhotoRing() {
         </div>
       </div>
 
-      <div className="mt-1.5 flex gap-3">
-        {[
-          { label: "Previous photo", k: -1, glyph: "‹" },
-          { label: "Next photo", k: 1, glyph: "›" },
-        ].map((b) => (
-          <button
-            key={b.label}
-            type="button"
-            aria-label={b.label}
-            onClick={() => go(b.k)}
-            className="size-13 -skew-x-12 bg-azure text-2xl text-white hover:bg-text"
-          >
-            {b.glyph}
-          </button>
-        ))}
-      </div>
+      {N > 1 && (
+        <div className="mt-1.5 flex gap-3">
+          {[
+            { label: "Previous photo", k: -1, glyph: "‹" },
+            { label: "Next photo", k: 1, glyph: "›" },
+          ].map((b) => (
+            <button
+              key={b.label}
+              type="button"
+              aria-label={b.label}
+              onClick={() => go(b.k)}
+              className="size-13 -skew-x-12 bg-azure text-2xl text-white hover:bg-text"
+            >
+              {b.glyph}
+            </button>
+          ))}
+        </div>
+      )}
 
       <p aria-live="polite" className="sr-only">
-        {`${RING_PHOTOS[active].alt}, photo ${active + 1} of ${N}`}
+        {`${activeAlt}, photo ${active + 1} of ${N}`}
       </p>
     </div>
   );

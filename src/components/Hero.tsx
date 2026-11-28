@@ -11,7 +11,15 @@ const smooth = (p: number) => {
   return fly * fly * (3 - 2 * fly);
 };
 
-export default function Hero() {
+export interface HeroProps {
+  eventStartAt?: string | null;
+  heroBadgeText?: string;
+}
+
+export default function Hero({
+  eventStartAt = null,
+  heroBadgeText = "Date announcing soon",
+}: HeroProps) {
   const pinRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLElement>(null);
   const copyRef = useRef<HTMLDivElement>(null);
@@ -147,9 +155,9 @@ export default function Hero() {
                 />
               </h1>
               <div className="relative mt-[clamp(4px,1.6vh,18px)] mb-4 inline-block -rotate-[1.8deg] overflow-hidden rounded-lg border-3 border-white bg-ice px-6 py-[9px] font-display text-[clamp(1.45rem,2.6vw,2.3rem)] leading-none font-extrabold text-night uppercase after:absolute after:inset-0 after:w-[45%] after:animate-shine after:bg-[linear-gradient(100deg,transparent,rgba(255,255,255,0.9),transparent)] after:[transform:translateX(-160%)_skewX(-18deg)] after:content-['']">
-                Date announcing soon
+                {heroBadgeText || "Date announcing soon"}
               </div>
-              <Countdown />
+              <Countdown eventStartAt={eventStartAt} />
             </div>
           </div>
           <span className="absolute right-[clamp(16px,5vw,76px)] bottom-[22px] z-5 font-semibold text-ice phone:hidden">

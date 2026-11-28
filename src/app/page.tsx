@@ -7,21 +7,31 @@ import Winners from "@/components/Winners";
 import Partners from "@/components/Partners";
 import Cta from "@/components/Cta";
 import Footer from "@/components/Footer";
+import { fetchLandingData } from "@/lib/api";
 
-export default function Home() {
+export default async function Home() {
+  const { eventConfig, stats, gallery, ringPhotos, winners, partners } =
+    await fetchLandingData();
+
   return (
     <>
       <Nav />
       <main id="home">
-        <Hero />
-        <Intro />
-        <Stats />
-        <Gallery />
-        <Winners />
-        <Partners />
+        <Hero
+          eventStartAt={eventConfig.eventStartAt}
+          heroBadgeText={eventConfig.heroBadgeText}
+        />
+        <Intro ringPhotos={ringPhotos} />
+        <Stats stats={stats} />
+        <Gallery gallery={gallery} />
+        <Winners winners={winners} />
+        <Partners
+          partners={partners}
+          partnerSectionLabel={eventConfig.partnerSectionLabel}
+        />
         <Cta />
       </main>
-      <Footer />
+      <Footer eventConfig={eventConfig} />
     </>
   );
 }
