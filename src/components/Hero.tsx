@@ -51,6 +51,7 @@ export default function Hero({
       let ballFlight: gsap.core.Timeline | null = null;
       let ready = false;
       const pts = { x0: 0, y0: 0, x1: 0, y1: 0, x2: 0, y2: 0 };
+      const lastGeom = { vw: 0, vh: 0, l: 0, t: 0, w: 0, h: 0 };
 
       // Measure where the ball sits on the logo and rebuild its flight path for this viewport.
       const measure = () => {
@@ -68,8 +69,32 @@ export default function Hero({
           return false;
         }
 
-        const x0 = L.left - H.left + L.width * 0.8755,
-          y0 = L.top - H.top + L.height * (106.5 / 830),
+        const relLeft = L.left - H.left;
+        const relTop = L.top - H.top;
+        const logoReady = logo.complete && logo.naturalWidth > 0;
+
+        if (
+          ballFlight &&
+          ready === logoReady &&
+          lastGeom.vw === vw &&
+          lastGeom.vh === vh &&
+          Math.abs(lastGeom.l - relLeft) < 0.5 &&
+          Math.abs(lastGeom.t - relTop) < 0.5 &&
+          Math.abs(lastGeom.w - L.width) < 0.5 &&
+          Math.abs(lastGeom.h - L.height) < 0.5
+        ) {
+          return ready;
+        }
+
+        lastGeom.vw = vw;
+        lastGeom.vh = vh;
+        lastGeom.l = relLeft;
+        lastGeom.t = relTop;
+        lastGeom.w = L.width;
+        lastGeom.h = L.height;
+
+        const x0 = relLeft + L.width * 0.8755,
+          y0 = relTop + L.height * (106.5 / 830),
           bd = L.width * 0.113;
         const x1 = vw * (phone ? 0.98 : 0.9),
           y1 = -vh * (phone ? 0.55 : 0.75),
@@ -241,9 +266,9 @@ export default function Hero({
         <div
           ref={ballRef}
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-0 z-8 size-(--ball) origin-center opacity-0"
+          className="pointer-events-none absolute top-0 left-0 z-8 size-(--ball) origin-center opacity-0 will-change-transform [backface-visibility:hidden]"
         >
-          <svg viewBox="0 0 200 200" className="block size-full overflow-visible drop-shadow-[0_12px_18px_rgba(8,58,99,0.24)]">
+          <svg viewBox="0 0 200 200" className="block size-full overflow-visible">
             <defs>
               <radialGradient id="ballFill" cx="38%" cy="32%" r="72%">
                 <stop offset="0" stopColor="#fff" />
