@@ -49,10 +49,12 @@ export default function Hero({
       }
 
       let ballFlight: gsap.core.Timeline | null = null;
+      let ready = false;
+      const pts = { x0: 0, y0: 0, x1: 0, y1: 0, x2: 0, y2: 0 };
 
       // Measure where the ball sits on the logo and rebuild its flight path for this viewport.
       const measure = () => {
-        const vw = innerWidth,
+        const vw = hero.clientWidth,
           vh = hero.clientHeight,
           phone = vw <= 760,
           size = Math.min(vw, vh) * 0.9;
@@ -61,6 +63,10 @@ export default function Hero({
         const L = logo.getBoundingClientRect(),
           H = hero.getBoundingClientRect();
         copy.style.transform = keep;
+
+        if (L.width <= 0 || L.height <= 0 || vw <= 0 || vh <= 0) {
+          return false;
+        }
 
         const x0 = L.left - H.left + L.width * 0.8755,
           y0 = L.top - H.top + L.height * (106.5 / 830),
@@ -71,6 +77,13 @@ export default function Hero({
           y2 = vh * 0.5;
         const small = bd / (size * 0.98),
           cover = (1.08 * Math.hypot(vw, vh)) / (size * 0.98);
+
+        pts.x0 = x0;
+        pts.y0 = y0;
+        pts.x1 = x1;
+        pts.y1 = y1;
+        pts.x2 = x2;
+        pts.y2 = y2;
 
         ballFlight?.kill();
         ballFlight = gsap.timeline({ paused: true, defaults: { duration: 1 } });
@@ -97,24 +110,46 @@ export default function Hero({
 
         ball.style.setProperty("--ball", size + "px");
         trail.setAttribute("viewBox", `0 0 ${vw} ${vh}`);
-        trailPath.setAttribute("d", `M${x0} ${y0}Q${x1} ${y1} ${x2} ${y2}`);
+        ready = logo.complete && logo.naturalWidth > 0;
+        return ready;
       };
 
       const paint = (p: number) => {
+        if (!ready) {
+          ball.style.opacity = "0";
+          trail.style.opacity = "0";
+        } else {
+          ball.style.opacity = "1";
+        }
         ballFlight?.progress(p, false);
         const t = smooth(p);
         seam.setAttribute("transform", `rotate(${(p * 760).toFixed(1)} 100 100)`);
         seam.style.opacity = String(1 - clamp((p - 0.78) / 0.14));
         white.setAttribute("opacity", String(clamp((p - 0.72) / 0.2)));
-        trailPath.style.strokeDashoffset = String(1 - t);
-        trail.style.opacity = String(1 - clamp((p - 0.56) / 0.2));
+
+        if (!ready || t <= 0.002) {
+          trailPath.removeAttribute("d");
+          trail.style.opacity = "0";
+        } else {
+          // De Casteljau split of the quadratic Bezier at t so the trail always ends at the ball center.
+          const q1x = pts.x0 + (pts.x1 - pts.x0) * t;
+          const q1y = pts.y0 + (pts.y1 - pts.y0) * t;
+          const bx = bez(pts.x0, pts.x1, pts.x2, t);
+          const by = bez(pts.y0, pts.y1, pts.y2, t);
+          trailPath.setAttribute(
+            "d",
+            `M${pts.x0.toFixed(2)} ${pts.y0.toFixed(2)}Q${q1x.toFixed(2)} ${q1y.toFixed(2)} ${bx.toFixed(2)} ${by.toFixed(2)}`,
+          );
+          trail.style.opacity = String(1 - clamp((p - 0.56) / 0.2));
+        }
+
         hero.style.setProperty("--lights", (0.3 + 0.7 * clamp(p / 0.2)).toFixed(3));
         const fade = clamp((p - 0.2) / 0.34);
         copy.style.opacity = String(1 - fade);
         copy.style.transform = `translateY(${-46 * fade}px)`;
       };
 
-      ScrollTrigger.create({
+      const st = ScrollTrigger.create({
         trigger: pinRef.current,
         start: "top top",
         end: "bottom bottom",
@@ -125,9 +160,20 @@ export default function Hero({
         },
       });
 
+      const onLogoLoad = () => {
+        ScrollTrigger.refresh();
+      };
+      logo.addEventListener("load", onLogoLoad);
+      void document.fonts?.ready.then(() => {
+        ScrollTrigger.refresh();
+      });
+
       measure();
-      paint(0);
-      return () => ballFlight?.kill();
+      paint(st.progress);
+      return () => {
+        logo.removeEventListener("load", onLogoLoad);
+        ballFlight?.kill();
+      };
     },
     { scope: heroRef },
   );
@@ -149,9 +195,11 @@ export default function Hero({
                   ref={logoRef}
                   src="/images/fit-sixes-2k26.webp"
                   alt="FIT Sixes 2K26"
+                  width={1000}
+                  height={830}
                   fetchPriority="high"
                   onLoad={() => ScrollTrigger.refresh()}
-                  className="mx-auto w-[min(100%,56vh,620px)] [filter:drop-shadow(0_0_30px_rgba(88,199,247,0.55))_drop-shadow(0_18px_30px_rgba(2,11,27,0.6))] phone:w-[min(86vw,44vh)]"
+                  className="mx-auto h-auto w-[min(100%,56vh,620px)] [filter:drop-shadow(0_0_30px_rgba(88,199,247,0.55))_drop-shadow(0_18px_30px_rgba(2,11,27,0.6))] phone:w-[min(86vw,44vh)]"
                 />
               </h1>
               <div className="relative mt-[clamp(4px,1.6vh,18px)] mb-4 inline-block -rotate-[1.8deg] overflow-hidden rounded-lg border-3 border-white bg-ice px-6 py-[9px] font-display text-[clamp(1.45rem,2.6vw,2.3rem)] leading-none font-extrabold text-night uppercase after:absolute after:inset-0 after:w-[45%] after:animate-shine after:bg-[linear-gradient(100deg,transparent,rgba(255,255,255,0.9),transparent)] after:[transform:translateX(-160%)_skewX(-18deg)] after:content-['']">
@@ -168,13 +216,10 @@ export default function Hero({
         <svg
           ref={trailRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-7 size-full motion-reduce:hidden"
+          className="pointer-events-none absolute inset-0 z-7 size-full opacity-0 motion-reduce:hidden"
         >
           <path
             ref={trailPathRef}
-            pathLength={1}
-            strokeDasharray={1}
-            strokeDashoffset={1}
             className="fill-none stroke-ice stroke-5 drop-shadow-[0_0_9px_var(--color-sky)] [stroke-linecap:round]"
           />
         </svg>
@@ -182,7 +227,7 @@ export default function Hero({
         <div
           ref={ballRef}
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-0 z-8 size-(--ball) origin-center"
+          className="pointer-events-none absolute top-0 left-0 z-8 size-(--ball) origin-center opacity-0"
         >
           <svg viewBox="0 0 200 200" className="block size-full overflow-visible drop-shadow-[0_12px_18px_rgba(8,58,99,0.24)]">
             <defs>
