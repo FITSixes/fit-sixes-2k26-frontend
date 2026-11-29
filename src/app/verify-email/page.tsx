@@ -27,35 +27,37 @@ function VerifyEmailContent() {
     message: string;
   } | null>(null);
 
-  const attemptedTokenRef = useRef<string | null>(null);
+  const verifyPromisesRef = useRef<Map<string, Promise<void>>>(new Map());
 
   useEffect(() => {
     if (!token) {
       setVerifyState("idle");
       return;
     }
-    if (attemptedTokenRef.current === token) {
-      return;
-    }
-    attemptedTokenRef.current = token;
 
     let active = true;
     setVerifyState("verifying");
     setVerifyMessage("");
 
-    void (async () => {
-      try {
-        await apiFetch<unknown>("/api/v1/auth/verify-email", {
-          method: "POST",
-          body: JSON.stringify({ token }),
-        });
+    let verifyPromise = verifyPromisesRef.current.get(token);
+    if (!verifyPromise) {
+      verifyPromise = apiFetch<unknown>("/api/v1/auth/verify-email", {
+        method: "POST",
+        body: JSON.stringify({ token }),
+      }).then(() => undefined);
+      verifyPromisesRef.current.set(token, verifyPromise);
+    }
+
+    void verifyPromise
+      .then(async () => {
         if (!active) return;
         setVerifyState("success");
         setVerifyMessage(
           "Your email address has been verified. You can now submit your team registration.",
         );
         await refreshAuth();
-      } catch (error) {
+      })
+      .catch((error: unknown) => {
         if (!active) return;
         setVerifyState("error");
         setVerifyMessage(
@@ -64,8 +66,7 @@ function VerifyEmailContent() {
             "This verification link is invalid or has expired.",
           ),
         );
-      }
-    })();
+      });
 
     return () => {
       active = false;

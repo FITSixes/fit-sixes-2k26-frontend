@@ -90,7 +90,9 @@ export function getDivisionConfig(
   code: DivisionCode,
   divisions?: DivisionConfig[],
 ): DivisionConfig | undefined {
-  return divisions?.find((d) => d.code === code);
+  return Array.isArray(divisions)
+    ? divisions.find((d) => d.code === code)
+    : undefined;
 }
 
 export function getDivisionLabel(

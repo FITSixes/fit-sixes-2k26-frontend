@@ -63,8 +63,8 @@ export default function Stats({ stats }: { stats: StatItem[] }) {
 
   return (
     <section aria-label="FIT Sixes in numbers" className="relative">
-      {stats.map((s) => (
-        <Stat key={s.id ?? s.key ?? s.label} {...s} />
+      {stats.map(({ key: statKey, ...rest }) => (
+        <Stat key={rest.id ?? statKey ?? rest.label} {...rest} />
       ))}
     </section>
   );

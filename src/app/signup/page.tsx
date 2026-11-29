@@ -12,8 +12,8 @@ import {
   extractFieldErrors,
 } from "@/components/ui/FormField";
 import { apiFetch } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
-import type { OrganizationType, User } from "@/lib/types";
+import { unwrapAuthUser, useAuth, type AuthUserPayload } from "@/lib/auth";
+import type { OrganizationType } from "@/lib/types";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -62,20 +62,42 @@ export default function SignupPage() {
     setSubmitting(true);
 
     try {
-      const createdUser = await apiFetch<User>("/api/v1/auth/signup", {
-        method: "POST",
-        body: JSON.stringify({
-          fullName: fullName.trim(),
-          email: email.trim(),
-          phone: phone.trim(),
-          organizationType,
-          organizationName: organizationName.trim(),
-          password,
-        }),
-      });
-      setUser(createdUser);
-      setCreatedEmail(createdUser.email);
-      router.replace("/dashboard?verify=pending");
+      const signupPayload = await apiFetch<AuthUserPayload>(
+        "/api/v1/auth/signup",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            fullName: fullName.trim(),
+            email: email.trim(),
+            phone: phone.trim(),
+            organizationType,
+            organizationName: organizationName.trim(),
+            password,
+          }),
+        },
+      );
+      const createdUser = unwrapAuthUser(signupPayload);
+
+      // Signup creates the account without issuing session cookies; sign in
+      // automatically so /dashboard can load teams and resend verification.
+      try {
+        const loginPayload = await apiFetch<AuthUserPayload>(
+          "/api/v1/auth/login",
+          {
+            method: "POST",
+            body: JSON.stringify({
+              email: createdUser.email,
+              password,
+            }),
+          },
+        );
+        const signedInUser = unwrapAuthUser(loginPayload);
+        setUser(signedInUser);
+        setCreatedEmail(signedInUser.email);
+        router.replace("/dashboard?verify=pending");
+      } catch {
+        setCreatedEmail(createdUser.email);
+      }
     } catch (error) {
       setFieldErrors(extractFieldErrors(error));
       setFormError(

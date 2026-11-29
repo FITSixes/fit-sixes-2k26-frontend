@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, normalizeHowToRegisterData } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type {
   Announcement,
@@ -279,7 +279,7 @@ function DashboardContent() {
 
       setTeams(teamList);
       setAnnouncements(relevantAnnouncements);
-      setHowToData(guideRaw);
+      setHowToData(guideRaw ? normalizeHowToRegisterData(guideRaw) : null);
     } catch (err) {
       setLoadError(
         mapPortalApiError(err, "Unable to load your dashboard data.").message,

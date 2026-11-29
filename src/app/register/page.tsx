@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, normalizeHowToRegisterData } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type {
   DivisionCode,
@@ -120,7 +120,7 @@ function RegistrationWizardContent() {
         ]);
 
         if (!active) return;
-        setHowToData(guide);
+        setHowToData(guide ? normalizeHowToRegisterData(guide) : null);
 
         if (existingTeam) {
           setTeam(existingTeam);

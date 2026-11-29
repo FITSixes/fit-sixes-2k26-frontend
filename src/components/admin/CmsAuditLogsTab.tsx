@@ -32,8 +32,10 @@ export function CmsAuditLogsTab() {
         const params = new URLSearchParams();
         params.set("page", String(targetPage));
         params.set("limit", "20");
-        if (entityType.trim()) params.set("entityType", entityType.trim());
-        if (action.trim()) params.set("action", action.trim());
+        if (entityType.trim()) {
+          params.set("entityType", entityType.trim().toLowerCase());
+        }
+        if (action.trim()) params.set("action", action.trim().toUpperCase());
         if (actorId.trim()) params.set("actorId", actorId.trim());
 
         const res = await apiFetchPaginated<AuditLog>(

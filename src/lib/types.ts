@@ -74,6 +74,7 @@ export interface DivisionConfig {
   maxSubstitutes: number;
   oversPerInnings?: number;
   waitlistEnabled?: boolean;
+  enabled?: boolean;
 }
 
 export interface EventConfig {

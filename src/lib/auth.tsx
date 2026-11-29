@@ -14,6 +14,15 @@ import {
 import { ApiClientError, apiFetch } from "@/lib/api";
 import type { User } from "@/lib/types";
 
+export type AuthUserPayload = User | { user: User };
+
+export function unwrapAuthUser(payload: AuthUserPayload): User {
+  if (typeof payload === "object" && payload !== null && "user" in payload) {
+    return payload.user;
+  }
+  return payload;
+}
+
 export interface AuthContextValue {
   user: User | null;
   loading: boolean;
@@ -30,9 +39,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshAuth = useCallback(async (): Promise<User | null> => {
     try {
-      const currentUser = await apiFetch<User>("/api/v1/auth/me", {
+      const payload = await apiFetch<AuthUserPayload>("/api/v1/auth/me", {
         method: "GET",
       });
+      const currentUser = unwrapAuthUser(payload);
       setUser(currentUser);
       return currentUser;
     } catch (error) {

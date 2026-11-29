@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { apiFetch } from "@/lib/api";
+import {
+  apiFetch,
+  normalizeDivisionsConfig,
+  serializeDivisionsConfig,
+} from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { DivisionConfig, EventConfig } from "@/lib/types";
 import {
@@ -60,9 +64,9 @@ function toFormState(cfg: EventConfig): EventConfigFormState {
     contactEmail: cfg.contactEmail ?? "",
     contactPhone: cfg.contactPhone ?? "",
     howToRegisterMd: cfg.howToRegisterMd ?? "",
-    divisionsConfig: Array.isArray(cfg.divisionsConfig)
-      ? cfg.divisionsConfig.map((div) => ({ ...div }))
-      : [],
+    divisionsConfig: normalizeDivisionsConfig(cfg.divisionsConfig, []).map(
+      (div) => ({ ...div }),
+    ),
   };
 }
 
@@ -176,7 +180,7 @@ export default function AdminConfigPage() {
     setError(null);
     setSuccess(null);
 
-    const payload: Partial<EventConfig> = {
+    const payload = {
       editionYear: Number(form.editionYear),
       eventName: form.eventName.trim() || undefined,
       timezone: form.timezone.trim() || undefined,
@@ -194,21 +198,7 @@ export default function AdminConfigPage() {
       contactEmail: form.contactEmail.trim() || null,
       contactPhone: form.contactPhone.trim() || null,
       howToRegisterMd: form.howToRegisterMd,
-      divisionsConfig: form.divisionsConfig.map((div) => ({
-        ...div,
-        code: div.code.trim(),
-        label: div.label.trim(),
-        entryFeeLkr: Number(div.entryFeeLkr),
-        maxTeams: Number(div.maxTeams),
-        minPlayers: Number(div.minPlayers),
-        maxPlayers: Number(div.maxPlayers),
-        playingCount: Number(div.playingCount),
-        maxSubstitutes: Number(div.maxSubstitutes),
-        oversPerInnings:
-          div.oversPerInnings !== undefined
-            ? Number(div.oversPerInnings)
-            : undefined,
-      })),
+      divisionsConfig: serializeDivisionsConfig(form.divisionsConfig),
     };
 
     try {

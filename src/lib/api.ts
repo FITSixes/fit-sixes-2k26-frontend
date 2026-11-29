@@ -291,22 +291,117 @@ function buildFallbackEventConfig(): EventConfig {
   };
 }
 
-function normalizeDivisionConfig(raw: Partial<DivisionConfig>): DivisionConfig {
+type RawDivisionInput = Partial<DivisionConfig> & {
+  feeAmountLkr?: number;
+  minSquadSize?: number;
+  maxSquadSize?: number;
+  allowWaitlist?: boolean;
+};
+
+const DIVISION_KEY_ORDER = [
+  "MENS_INDUSTRY",
+  "WOMENS_INDUSTRY",
+  "MENS_UNIVERSITY",
+  "WOMENS_UNIVERSITY",
+];
+
+function normalizeDivisionConfig(raw: RawDivisionInput): DivisionConfig {
+  const minPlayers = Number(raw.minPlayers ?? raw.minSquadSize ?? 6);
+  const maxPlayers = Number(raw.maxPlayers ?? raw.maxSquadSize ?? 8);
+  const playingCount = Number(raw.playingCount ?? 6);
+  const maxSubstitutes = Number(
+    raw.maxSubstitutes ?? Math.max(0, maxPlayers - playingCount),
+  );
+
   return {
     code: raw.code ?? "MENS_INDUSTRY",
     label: raw.label ?? String(raw.code ?? ""),
-    entryFeeLkr: Number(raw.entryFeeLkr ?? 0),
+    entryFeeLkr: Number(raw.entryFeeLkr ?? raw.feeAmountLkr ?? 0),
     maxTeams: Number(raw.maxTeams ?? 0),
-    minPlayers: Number(raw.minPlayers ?? 6),
-    maxPlayers: Number(raw.maxPlayers ?? 8),
-    playingCount: Number(raw.playingCount ?? 6),
-    maxSubstitutes: Number(raw.maxSubstitutes ?? 2),
+    minPlayers,
+    maxPlayers,
+    playingCount,
+    maxSubstitutes,
     oversPerInnings:
       raw.oversPerInnings !== undefined
         ? Number(raw.oversPerInnings)
-        : undefined,
-    waitlistEnabled: raw.waitlistEnabled,
+        : 5,
+    waitlistEnabled: raw.waitlistEnabled ?? raw.allowWaitlist,
+    enabled: raw.enabled ?? true,
   };
+}
+
+export function normalizeDivisionsConfig(
+  rawDivisions: unknown,
+  fallback: DivisionConfig[] = DEFAULT_DIVISIONS_CONFIG,
+): DivisionConfig[] {
+  if (Array.isArray(rawDivisions)) {
+    return rawDivisions.map((entry) =>
+      normalizeDivisionConfig(entry as RawDivisionInput),
+    );
+  }
+  if (rawDivisions && typeof rawDivisions === "object") {
+    const record = rawDivisions as Record<string, RawDivisionInput>;
+    const orderedKeys = [
+      ...DIVISION_KEY_ORDER.filter((key) => key in record),
+      ...Object.keys(record).filter((key) => !DIVISION_KEY_ORDER.includes(key)),
+    ];
+    if (orderedKeys.length > 0) {
+      return orderedKeys.map((code) =>
+        normalizeDivisionConfig({ ...record[code], code }),
+      );
+    }
+  }
+  return fallback.map((entry) => normalizeDivisionConfig(entry));
+}
+
+export function serializeDivisionsConfig(
+  divisions: DivisionConfig[],
+): Record<
+  string,
+  {
+    enabled: boolean;
+    label: string;
+    feeAmountLkr: number;
+    maxTeams: number;
+    minSquadSize: number;
+    maxSquadSize: number;
+    oversPerInnings: number;
+    allowWaitlist?: boolean;
+  }
+> {
+  const result: Record<
+    string,
+    {
+      enabled: boolean;
+      label: string;
+      feeAmountLkr: number;
+      maxTeams: number;
+      minSquadSize: number;
+      maxSquadSize: number;
+      oversPerInnings: number;
+      allowWaitlist?: boolean;
+    }
+  > = {};
+
+  for (const div of divisions) {
+    const code = div.code.trim();
+    if (!code) continue;
+    result[code] = {
+      enabled: div.enabled ?? true,
+      label: div.label.trim() || code,
+      feeAmountLkr: Number(div.entryFeeLkr),
+      maxTeams: Number(div.maxTeams),
+      minSquadSize: Number(div.minPlayers),
+      maxSquadSize: Number(div.maxPlayers),
+      oversPerInnings: Number(div.oversPerInnings ?? 5),
+      ...(div.waitlistEnabled !== undefined
+        ? { allowWaitlist: Boolean(div.waitlistEnabled) }
+        : {}),
+    };
+  }
+
+  return result;
 }
 
 function normalizeEventConfig(
@@ -334,9 +429,10 @@ function normalizeEventConfig(
     contactEmail: raw.contactEmail ?? null,
     contactPhone: raw.contactPhone ?? null,
     howToRegisterMd: raw.howToRegisterMd ?? "",
-    divisionsConfig: Array.isArray(raw.divisionsConfig)
-      ? raw.divisionsConfig.map(normalizeDivisionConfig)
-      : fallback.divisionsConfig,
+    divisionsConfig: normalizeDivisionsConfig(
+      raw.divisionsConfig,
+      fallback.divisionsConfig,
+    ),
   };
 }
 
@@ -595,6 +691,32 @@ export async function fetchLandingData(): Promise<LandingData> {
   }
 }
 
+export function normalizeHowToRegisterData(
+  raw?: Partial<HowToRegisterData> | null,
+): HowToRegisterData {
+  const fallback = buildFallbackHowToRegisterData();
+  if (!raw || typeof raw !== "object") {
+    return fallback;
+  }
+
+  return {
+    editionYear: raw.editionYear ?? fallback.editionYear,
+    registrationOpenAt: raw.registrationOpenAt ?? null,
+    registrationCloseAt: raw.registrationCloseAt ?? null,
+    squadLockAt: raw.squadLockAt ?? null,
+    registrationOpen: raw.registrationOpen ?? fallback.registrationOpen,
+    howToRegisterMd: raw.howToRegisterMd ?? "",
+    divisionsConfig: normalizeDivisionsConfig(
+      raw.divisionsConfig,
+      fallback.divisionsConfig,
+    ),
+    steps: Array.isArray(raw.steps) ? raw.steps : [],
+    bankDetails: raw.bankDetails ?? null,
+    contactEmail: raw.contactEmail ?? null,
+    contactPhone: raw.contactPhone ?? null,
+  };
+}
+
 export async function fetchHowToRegisterData(): Promise<HowToRegisterData> {
   const backendUrl = getBackendBaseUrl();
   if (!backendUrl) {
@@ -618,26 +740,7 @@ export async function fetchHowToRegisterData(): Promise<HowToRegisterData> {
         ? payload.data
         : payload;
 
-    if (!raw || typeof raw !== "object") {
-      return buildFallbackHowToRegisterData();
-    }
-
-    const fallback = buildFallbackHowToRegisterData();
-    return {
-      editionYear: raw.editionYear ?? fallback.editionYear,
-      registrationOpenAt: raw.registrationOpenAt ?? null,
-      registrationCloseAt: raw.registrationCloseAt ?? null,
-      squadLockAt: raw.squadLockAt ?? null,
-      registrationOpen: raw.registrationOpen ?? fallback.registrationOpen,
-      howToRegisterMd: raw.howToRegisterMd ?? "",
-      divisionsConfig: Array.isArray(raw.divisionsConfig)
-        ? raw.divisionsConfig.map(normalizeDivisionConfig)
-        : fallback.divisionsConfig,
-      steps: Array.isArray(raw.steps) ? raw.steps : [],
-      bankDetails: raw.bankDetails ?? null,
-      contactEmail: raw.contactEmail ?? null,
-      contactPhone: raw.contactPhone ?? null,
-    };
+    return normalizeHowToRegisterData(raw);
   } catch {
     return buildFallbackHowToRegisterData();
   }

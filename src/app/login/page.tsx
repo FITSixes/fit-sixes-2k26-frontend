@@ -12,7 +12,7 @@ import {
   extractFieldErrors,
 } from "@/components/ui/FormField";
 import { apiFetch } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { unwrapAuthUser, useAuth, type AuthUserPayload } from "@/lib/auth";
 import type { User } from "@/lib/types";
 
 function getSafeNextPath(nextParam: string | null): string | null {
@@ -84,13 +84,17 @@ function LoginForm() {
     setSubmitting(true);
 
     try {
-      const signedInUser = await apiFetch<User>("/api/v1/auth/login", {
-        method: "POST",
-        body: JSON.stringify({
-          email: trimmedEmail,
-          password,
-        }),
-      });
+      const loginPayload = await apiFetch<AuthUserPayload>(
+        "/api/v1/auth/login",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            email: trimmedEmail,
+            password,
+          }),
+        },
+      );
+      const signedInUser = unwrapAuthUser(loginPayload);
       setUser(signedInUser);
       router.replace(safeNext ?? getDefaultDestination(signedInUser));
     } catch (error) {
@@ -114,7 +118,6 @@ function LoginForm() {
       badge="Captain & Staff Login"
       footer={
         <p>
-          New to FIT Sixes 2K26?{" "}
           <Link
             href="/signup"
             className="font-semibold text-sky underline decoration-sky/60 underline-offset-4 hover:text-white"
