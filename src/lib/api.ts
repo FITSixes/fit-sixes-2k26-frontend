@@ -3,6 +3,7 @@ import {
   GALLERY,
   PARTNERS,
   RING_PHOTOS,
+  SPONSORSHIP_COORDINATORS,
   STATS,
   WINNERS,
 } from "@/lib/data";
@@ -13,6 +14,7 @@ import type {
   ApiPaginated,
   ApiPagination,
   ApiSuccess,
+  CoordinatorContact,
   DivisionConfig,
   EventConfig,
   HowToRegisterData,
@@ -630,6 +632,7 @@ function buildFallbackHowToRegisterData(): HowToRegisterData {
     bankDetails: null,
     contactEmail: config.contactEmail,
     contactPhone: config.contactPhone,
+    coordinators: SPONSORSHIP_COORDINATORS,
   };
 }
 
@@ -691,6 +694,37 @@ export async function fetchLandingData(): Promise<LandingData> {
   }
 }
 
+function normalizeCoordinators(
+  raw?: unknown,
+): CoordinatorContact[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return SPONSORSHIP_COORDINATORS;
+  }
+
+  const normalized = raw
+    .filter(
+      (item): item is Partial<CoordinatorContact> =>
+        typeof item === "object" && item !== null,
+    )
+    .map((item) => {
+      const phone = item.phone ?? "";
+      return {
+        id: item.id,
+        name: item.name ?? "",
+        role: item.role ?? "Sponsorship Coordinator",
+        phone,
+        phoneHref:
+          item.phoneHref ??
+          (phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : undefined),
+        email: item.email ?? "",
+        imageUrl: item.imageUrl ?? "",
+      };
+    })
+    .filter((item) => item.name.length > 0);
+
+  return normalized.length > 0 ? normalized : SPONSORSHIP_COORDINATORS;
+}
+
 export function normalizeHowToRegisterData(
   raw?: Partial<HowToRegisterData> | null,
 ): HowToRegisterData {
@@ -714,6 +748,7 @@ export function normalizeHowToRegisterData(
     bankDetails: raw.bankDetails ?? null,
     contactEmail: raw.contactEmail ?? null,
     contactPhone: raw.contactPhone ?? null,
+    coordinators: normalizeCoordinators(raw.coordinators),
   };
 }
 

@@ -221,6 +221,16 @@ export interface BankDetails {
   referenceFormat?: string;
 }
 
+export interface CoordinatorContact {
+  id?: string;
+  name: string;
+  role: string;
+  phone: string;
+  phoneHref?: string;
+  email: string;
+  imageUrl: string;
+}
+
 export interface HowToRegisterData {
   editionYear?: number;
   registrationOpenAt: string | null;
@@ -233,6 +243,7 @@ export interface HowToRegisterData {
   bankDetails?: BankDetails | null;
   contactEmail: string | null;
   contactPhone: string | null;
+  coordinators?: CoordinatorContact[];
 }
 
 export type TeamStatus =

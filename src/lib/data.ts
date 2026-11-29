@@ -68,3 +68,46 @@ export const NAV_LINKS = [
   { href: "/#partners", label: "Partners" },
   { href: "/how-to-register", label: "How to register" },
 ];
+
+export const SPONSORSHIP_COORDINATORS = [
+  {
+    name: "Ishan Hansaka",
+    role: "Sponsorship Coordinator",
+    phone: "(+94) 77 543 7008",
+    phoneHref: "tel:+94775437008",
+    email: "ishanhansakasilva@gmail.com",
+    imageUrl: "/images/coordinators/ishan-hansaka.webp",
+  },
+  {
+    name: "Rithara Kithmanthie",
+    role: "Sponsorship Coordinator",
+    phone: "(+94) 71 102 0853",
+    phoneHref: "tel:+94711020853",
+    email: "ritharaedirisinghe@gmail.com",
+    imageUrl: "/images/coordinators/rithara-kithmanthie.webp",
+  },
+  {
+    name: "Adithya Hewage",
+    role: "Sponsorship Coordinator",
+    phone: "(+94) 77 954 0709",
+    phoneHref: "tel:+94779540709",
+    email: "adithyahewage719@gmail.com",
+    imageUrl: "/images/coordinators/adithya-hewage.webp",
+  },
+  {
+    name: "Dinith Rathnayake",
+    role: "Sponsorship Coordinator",
+    phone: "(+94) 70 180 3826",
+    phoneHref: "tel:+94701803826",
+    email: "dinithoshada2003@gmail.com",
+    imageUrl: "/images/coordinators/dinith-rathnayake.webp",
+  },
+  {
+    name: "Prashani Bhagya",
+    role: "Sponsorship Coordinator",
+    phone: "(+94) 76 728 6307",
+    phoneHref: "tel:+94767286307",
+    email: "prashanibhagya73@gmail.com",
+    imageUrl: "/images/coordinators/prashani-bhagya.webp",
+  },
+];

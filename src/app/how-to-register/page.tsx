@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { fetchHowToRegisterData } from "@/lib/api";
+import { SPONSORSHIP_COORDINATORS } from "@/lib/data";
+import { CoordinatorAvatar } from "@/components/portal/CoordinatorAvatar";
 import { MarkdownGuide } from "@/components/portal/MarkdownGuide";
 import { PortalPublicHeader } from "@/components/portal/PortalHeader";
 import {
@@ -42,10 +44,35 @@ const DEFAULT_STEPS = [
   },
 ];
 
+const GENERAL_INQUIRIES_EMAIL = "itfsu.fitsixes@gmail.com";
+
+const SOCIAL_CHANNELS = [
+  {
+    label: "Facebook",
+    href: "https://web.facebook.com/fitsixes",
+    d: "M14 8.5V6.8c0-.8.5-1 1-1h2V2.2h-3c-3 0-4.3 2-4.3 4.3v2H7.5V12h2.2v9.8H14V12h2.7l.4-3.5Z",
+  },
+  {
+    label: "Instagram",
+    href: "https://www.instagram.com/fitsixescricketfiesta",
+    d: "M7.5 2h9A5.5 5.5 0 0 1 22 7.5v9a5.5 5.5 0 0 1-5.5 5.5h-9A5.5 5.5 0 0 1 2 16.5v-9A5.5 5.5 0 0 1 7.5 2Zm0 2A3.5 3.5 0 0 0 4 7.5v9A3.5 3.5 0 0 0 7.5 20h9a3.5 3.5 0 0 0 3.5-3.5v-9A3.5 3.5 0 0 0 16.5 4Zm4.5 3a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm5.3-3.3a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z",
+  },
+  {
+    label: "TikTok",
+    href: "https://www.tiktok.com/@fitsixescricketfiesta",
+    d: "M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.3 0 .6.04.88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1.04-.1Z",
+  },
+];
+
 export default async function HowToRegisterPage() {
   const data = await fetchHowToRegisterData();
   const steps =
     data.steps && data.steps.length > 0 ? data.steps : DEFAULT_STEPS;
+  const coordinators =
+    data.coordinators && data.coordinators.length > 0
+      ? data.coordinators
+      : SPONSORSHIP_COORDINATORS;
+  const generalEmail = data.contactEmail || GENERAL_INQUIRIES_EMAIL;
   const edition = data.editionYear ?? 2026;
 
   return (
@@ -56,17 +83,7 @@ export default async function HowToRegisterPage() {
       <section className="bg-night py-14 text-white">
         <div className="wrap flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-sky/40 bg-deep px-3.5 py-1 text-xs font-bold tracking-wider text-ice uppercase">
-              <span
-                className={`size-2 rounded-full ${
-                  data.registrationOpen ? "bg-emerald-400" : "bg-amber-400"
-                }`}
-              />
-              {data.registrationOpen
-                ? `FIT Sixes ${edition} Registration Open`
-                : `FIT Sixes ${edition} Registration Guide`}
-            </span>
-            <h1 className="big mt-4 text-[clamp(3rem,7vw,5.5rem)] text-white">
+            <h1 className="big text-[clamp(3rem,7vw,5.5rem)] text-white">
               How to Register
             </h1>
             <p className="mt-3 max-w-2xl text-base text-ice/85">
@@ -266,45 +283,129 @@ export default async function HowToRegisterPage() {
           <div className="rounded-2xl border border-azure/15 bg-white p-6 shadow-xs">
             <h2 className="big text-3xl text-night">Organizing Committee</h2>
             <p className="mt-2 text-sm text-slate">
-              Need help with squad eligibility, payment verification, or
-              division capacity? Reach out to the FIT Sixes organizing team.
+              Need help with squad eligibility, payment verification,
+              sponsorships, or general inquiries? Reach out to the FIT Sixes
+              organizing team.
             </p>
             <dl className="mt-4 space-y-3 text-sm">
               <div className="flex flex-wrap justify-between gap-2 border-b border-azure/10 pb-2">
-                <dt className="font-semibold text-slate">Contact Email</dt>
+                <dt className="font-semibold text-slate">General Inquiries</dt>
                 <dd className="font-bold text-azure">
-                  {data.contactEmail ? (
-                    <a
-                      href={`mailto:${data.contactEmail}`}
-                      className="underline decoration-azure/40 underline-offset-2 hover:text-ocean"
-                    >
-                      {data.contactEmail}
-                    </a>
-                  ) : (
-                    <span className="font-normal text-slate">
-                      To be announced
-                    </span>
-                  )}
+                  <a
+                    href={`mailto:${generalEmail}`}
+                    className="underline decoration-azure/40 underline-offset-2 hover:text-ocean"
+                  >
+                    {generalEmail}
+                  </a>
                 </dd>
               </div>
-              <div className="flex flex-wrap justify-between gap-2 border-b border-azure/10 pb-2">
-                <dt className="font-semibold text-slate">Contact Phone</dt>
-                <dd className="font-bold text-night">
-                  {data.contactPhone ? (
+              {data.contactPhone ? (
+                <div className="flex flex-wrap justify-between gap-2 border-b border-azure/10 pb-2">
+                  <dt className="font-semibold text-slate">Contact Phone</dt>
+                  <dd className="font-bold text-night">
                     <a
-                      href={`tel:${data.contactPhone}`}
+                      href={`tel:${data.contactPhone.replace(/[^\d+]/g, "")}`}
                       className="text-azure underline decoration-azure/40 underline-offset-2 hover:text-ocean"
                     >
                       {data.contactPhone}
                     </a>
-                  ) : (
-                    <span className="font-normal text-slate">
-                      To be announced
-                    </span>
-                  )}
+                  </dd>
+                </div>
+              ) : null}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <dt className="font-semibold text-slate">Official Channels</dt>
+                <dd className="flex flex-wrap items-center gap-2">
+                  {SOCIAL_CHANNELS.map((social) => (
+                    <a
+                      key={social.label}
+                      href={social.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={social.label}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-azure/20 bg-pale/60 px-3 py-1.5 text-xs font-semibold text-azure transition hover:bg-azure hover:text-white"
+                    >
+                      <svg viewBox="0 0 24 24" className="size-3.5 fill-current">
+                        <path d={social.d} />
+                      </svg>
+                      <span>{social.label}</span>
+                    </a>
+                  ))}
                 </dd>
               </div>
             </dl>
+          </div>
+        </section>
+
+        {/* Sponsorship Coordinators */}
+        <section aria-labelledby="coordinators-heading">
+          <div className="mb-5 text-center sm:text-left">
+            <h2 id="coordinators-heading" className="big text-4xl text-night">
+              Sponsorship Coordinators
+            </h2>
+            <p className="mt-1 text-sm text-slate">
+              Contact our FIT Sixes {edition} sponsorship &amp; partnership
+              coordinators directly for corporate team entries and partner
+              inquiries.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap justify-center gap-4">
+            {coordinators.map((coord) => {
+              const telHref =
+                coord.phoneHref ??
+                `tel:${coord.phone.replace(/[^\d+]/g, "")}`;
+              return (
+                <article
+                  key={`${coord.name}-${coord.email}`}
+                  className="flex w-full flex-col items-center rounded-2xl border border-azure/15 bg-white p-5 text-center shadow-xs sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.7rem)]"
+                >
+                  <CoordinatorAvatar src={coord.imageUrl} alt={coord.name} />
+                  <h3 className="mt-4 text-lg font-bold text-night">
+                    {coord.name}
+                  </h3>
+                  <p className="mt-0.5 text-xs font-semibold tracking-wide text-azure uppercase">
+                    {coord.role}
+                  </p>
+                  <div className="mt-4 flex w-full flex-col gap-1.5 border-t border-azure/10 pt-3.5">
+                    <a
+                      href={telHref}
+                      className="inline-flex items-center justify-center gap-1.5 text-sm text-text transition-colors hover:text-azure"
+                    >
+                      <svg
+                        viewBox="0 0 20 20"
+                        fill="none"
+                        aria-hidden="true"
+                        className="size-4 shrink-0 stroke-azure"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M3.5 4.5a1 1 0 0 1 1-1h2.2a1 1 0 0 1 .98.8l.45 2.25a1 1 0 0 1-.29.93L6.6 8.72a11.5 11.5 0 0 0 4.68 4.68l1.24-1.24a1 1 0 0 1 .93-.29l2.25.45a1 1 0 0 1 .8.98v2.2a1 1 0 0 1-1 1h-.5C8.55 16.5 3.5 11.45 3.5 5v-.5Z" />
+                      </svg>
+                      <span className="font-medium">{coord.phone}</span>
+                    </a>
+                    <a
+                      href={`mailto:${coord.email}`}
+                      className="inline-flex items-center justify-center gap-1.5 break-all text-sm text-text transition-colors hover:text-azure"
+                    >
+                      <svg
+                        viewBox="0 0 20 20"
+                        fill="none"
+                        aria-hidden="true"
+                        className="size-4 shrink-0 stroke-azure"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <rect x="2.5" y="4.5" width="15" height="11" rx="2" />
+                        <path d="m3.5 6 6.5 4.5L16.5 6" />
+                      </svg>
+                      <span>{coord.email}</span>
+                    </a>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
 
