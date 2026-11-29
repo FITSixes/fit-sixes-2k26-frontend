@@ -131,14 +131,28 @@ export default function Hero({
           trailPath.removeAttribute("d");
           trail.style.opacity = "0";
         } else {
-          // De Casteljau split of the quadratic Bezier at t so the trail always ends at the ball center.
+          // De Casteljau sub-curve on [t0, t] so a clean tail follows directly behind the ball center.
+          const t0 = Math.max(0, t - 0.35);
           const q1x = pts.x0 + (pts.x1 - pts.x0) * t;
           const q1y = pts.y0 + (pts.y1 - pts.y0) * t;
           const bx = bez(pts.x0, pts.x1, pts.x2, t);
           const by = bez(pts.y0, pts.y1, pts.y2, t);
+
+          let sx = pts.x0;
+          let sy = pts.y0;
+          let cx = q1x;
+          let cy = q1y;
+          if (t0 > 0) {
+            const u = t0 / t;
+            sx = bez(pts.x0, q1x, bx, u);
+            sy = bez(pts.y0, q1y, by, u);
+            cx = q1x + (bx - q1x) * u;
+            cy = q1y + (by - q1y) * u;
+          }
+
           trailPath.setAttribute(
             "d",
-            `M${pts.x0.toFixed(2)} ${pts.y0.toFixed(2)}Q${q1x.toFixed(2)} ${q1y.toFixed(2)} ${bx.toFixed(2)} ${by.toFixed(2)}`,
+            `M${sx.toFixed(2)} ${sy.toFixed(2)}Q${cx.toFixed(2)} ${cy.toFixed(2)} ${bx.toFixed(2)} ${by.toFixed(2)}`,
           );
           trail.style.opacity = String(1 - clamp((p - 0.56) / 0.2));
         }
