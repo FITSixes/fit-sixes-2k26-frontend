@@ -23,7 +23,7 @@ export default function SignupPage() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [organizationType, setOrganizationType] =
-    useState<OrganizationType>("UNIVERSITY");
+    useState<OrganizationType>("INDUSTRY");
   const [organizationName, setOrganizationName] = useState("");
   const [password, setPassword] = useState("");
 
@@ -198,8 +198,8 @@ export default function SignupPage() {
               }
               error={fieldErrors.organizationType}
             >
-              <option value="UNIVERSITY">University</option>
               <option value="INDUSTRY">Industry / Corporate</option>
+              <option value="UNIVERSITY">University</option>
             </FormField>
 
             <FormField

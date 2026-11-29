@@ -43,7 +43,7 @@ export type FormFieldProps =
   | TextareaFieldProps;
 
 const BASE_CONTROL_CLASSES =
-  "block w-full rounded-lg border bg-white px-3.5 py-2.5 text-base text-text placeholder:text-slate/60 transition-colors focus:outline-none focus:ring-2";
+  "w-full rounded-lg border bg-white px-3.5 py-2.5 text-left text-base leading-6 text-text placeholder:text-slate/60 transition-colors focus:outline-none focus:ring-2";
 
 function getControlStateClasses(hasError: boolean): string {
   return hasError
@@ -83,15 +83,33 @@ export function FormField(props: FormFieldProps) {
       } = props;
 
       return (
-        <select
-          id={fieldId}
-          aria-invalid={hasError}
-          aria-describedby={describedBy}
-          className={controlClasses}
-          {...selectProps}
-        >
-          {children}
-        </select>
+        <div className="relative">
+          <select
+            id={fieldId}
+            data-custom-select=""
+            aria-invalid={hasError}
+            aria-describedby={describedBy}
+            className={`${controlClasses} h-[46px] appearance-none pr-10`}
+            {...selectProps}
+          >
+            {children}
+          </select>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-slate"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="none"
+              className="size-4 stroke-current"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M5.5 7.5 10 12l4.5-4.5" />
+            </svg>
+          </span>
+        </div>
       );
     }
 
@@ -113,7 +131,7 @@ export function FormField(props: FormFieldProps) {
           id={fieldId}
           aria-invalid={hasError}
           aria-describedby={describedBy}
-          className={`${controlClasses} min-h-[104px] resize-y`}
+          className={`block ${controlClasses} min-h-[104px] resize-y`}
           {...textareaProps}
         />
       );
