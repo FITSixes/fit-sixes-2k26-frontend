@@ -88,6 +88,16 @@
   button {
     cursor: pointer;
   }
+  select[data-custom-select] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  select[data-custom-select]::-ms-expand {
+    display: none;
+  }
+  select[data-custom-select]::picker-icon {
+    display: none;
+  }
   :focus-visible {
     outline: 3px solid var(--color-azure);
     outline-offset: 3px;

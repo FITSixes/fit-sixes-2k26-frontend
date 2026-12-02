@@ -1,6 +1,7 @@
 import PhotoRing from "./PhotoRing";
+import type { MediaItem } from "@/lib/types";
 
-export default function Intro() {
+export default function Intro({ ringPhotos }: { ringPhotos: MediaItem[] }) {
   return (
     <section id="about" className="relative overflow-hidden bg-white pt-[clamp(96px,8vw,116px)] pb-[clamp(72px,8vw,112px)] text-text">
       <div aria-hidden="true" className="mb-[clamp(8px,2vw,24px)] overflow-hidden whitespace-nowrap">
@@ -25,7 +26,7 @@ export default function Intro() {
             activities and an after-party celebration.
           </p>
         </div>
-        <PhotoRing />
+        <PhotoRing photos={ringPhotos} />
       </div>
     </section>
   );

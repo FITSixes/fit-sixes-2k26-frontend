@@ -17,22 +17,33 @@ function partsLeft(target: number) {
 
 const LABELS = ["Days", "Hours", "Minutes", "Seconds"];
 
-export default function Countdown() {
+export interface CountdownProps {
+  eventStartAt?: string | null;
+}
+
+export default function Countdown({ eventStartAt = EVENT_DATE }: CountdownProps) {
   // Starts as "--" on the server and first client render, then ticks once the date is set.
   const [parts, setParts] = useState(["--", "--", "--", "--"]);
 
   useEffect(() => {
-    if (!EVENT_DATE) return;
-    const target = new Date(EVENT_DATE).getTime();
+    if (!eventStartAt) {
+      setParts(["--", "--", "--", "--"]);
+      return;
+    }
+    const target = new Date(eventStartAt).getTime();
+    if (Number.isNaN(target)) {
+      setParts(["--", "--", "--", "--"]);
+      return;
+    }
     const tick = () => setParts(partsLeft(target));
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [eventStartAt]);
 
   return (
     <div
-      aria-label={EVENT_DATE ? "Countdown to FIT Sixes 2K26" : "Countdown starts when the date is announced"}
+      aria-label={eventStartAt ? "Countdown to FIT Sixes 2K26" : "Countdown starts when the date is announced"}
       className="mx-auto flex w-max max-w-full gap-[clamp(14px,2vw,28px)] rounded-[14px] border border-ice/42 bg-deep/88 px-[clamp(16px,2vw,26px)] py-3"
     >
       {LABELS.map((label, i) => (
