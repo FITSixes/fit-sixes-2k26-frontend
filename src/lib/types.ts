@@ -50,6 +50,8 @@ export interface User {
   organizationName: string;
   role: UserRole;
   emailVerifiedAt: string | null;
+  /** Platinum/Gold/Silver partner; partners register via POST /teams, not plans. */
+  isPartner?: boolean;
   isActive?: boolean;
   lastLoginAt?: string | null;
   createdAt: string;

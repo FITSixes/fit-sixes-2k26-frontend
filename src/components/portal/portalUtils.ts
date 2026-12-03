@@ -242,7 +242,7 @@ export function mapPortalApiError(
         return {
           code: error.code,
           message:
-            "Your email address is not verified yet. Please check your inbox and spam folder for the verification link (or resend it) before submitting your registration.",
+            "Your email address is not verified yet. Please check your inbox and spam folder for the verification link (or resend it) before continuing with your registration.",
           details,
         };
       case "DUPLICATE_TEAM_NAME":
@@ -259,11 +259,37 @@ export function mapPortalApiError(
             "One or more player ID numbers are already registered in another active team within this division.",
           details,
         };
-      case "PLAN_ALREADY_ACTIVE":
+      case "COMPANY_ALREADY_REGISTERED":
         return {
           code: error.code,
           message:
-            "Your account already has an active registration plan. Withdraw its teams from the dashboard before choosing a new plan.",
+            "A colleague from your company has already registered. Please contact them or the organizing committee.",
+          details,
+        };
+      case "COMPANY_ACCOUNT_REQUIRED":
+        return {
+          code: error.code,
+          message: "Registration plans are only available to company accounts.",
+          details,
+        };
+      case "PARTNER_ACCOUNT":
+        return {
+          code: error.code,
+          message:
+            "Partner accounts register teams individually, not through a plan.",
+          details,
+        };
+      case "PLAN_REQUIRED":
+        return {
+          code: error.code,
+          message: "Company accounts must register through a plan.",
+          details,
+        };
+      case "DIVISION_NOT_ALLOWED":
+        return {
+          code: error.code,
+          message:
+            "Company accounts can only register Men's and Women's Industry teams.",
           details,
         };
       case "MAX_DRAFTS_REACHED":
@@ -285,6 +311,14 @@ export function mapPortalApiError(
             code: error.code,
             message:
               "The number of men's and women's teams does not match the selected plan.",
+            details,
+          };
+        }
+        if (error.details?.some((d) => d.issue === "PLAN_PAYMENT_INCOMPLETE")) {
+          return {
+            code: error.code,
+            message:
+              "Your payment slips don't yet cover the full plan price. Upload a slip for the full amount due before submitting.",
             details,
           };
         }
