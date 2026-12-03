@@ -248,7 +248,9 @@ export function TeamDetailDrawer({
                   )}
                 </div>
                 <p className="mt-2 text-sm text-slate">
-                  Fee: <strong className="text-text">{formatCurrencyLkr(team.feeAmountLkr)}</strong>{" "}
+                  {team.planTotalLkr != null ? "Plan total" : "Fee"}:{" "}
+                  <strong className="text-text">{formatCurrencyLkr(team.planTotalLkr ?? team.feeAmountLkr)}</strong>
+                  {team.registrationPlan ? ` (${team.registrationPlan})` : ""}{" "}
                   · Submitted:{" "}
                   <strong className="text-text">
                     {formatDateTime(team.submittedAt)}

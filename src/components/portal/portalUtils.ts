@@ -259,6 +259,40 @@ export function mapPortalApiError(
             "One or more player ID numbers are already registered in another active team within this division.",
           details,
         };
+      case "PLAN_ALREADY_ACTIVE":
+        return {
+          code: error.code,
+          message:
+            "Your account already has an active registration plan. Withdraw its teams from the dashboard before choosing a new plan.",
+          details,
+        };
+      case "MAX_DRAFTS_REACHED":
+        return {
+          code: error.code,
+          message:
+            "You can have at most 5 draft teams at a time. Submit or withdraw some drafts first.",
+          details,
+        };
+      case "DIVISION_DISABLED":
+        return {
+          code: error.code,
+          message: "This division is not currently accepting registrations.",
+          details,
+        };
+      case "VALIDATION_ERROR":
+        if (error.details?.some((d) => d.issue === "PLAN_TEAMS_MISMATCH")) {
+          return {
+            code: error.code,
+            message:
+              "The number of men's and women's teams does not match the selected plan.",
+            details,
+          };
+        }
+        return {
+          code: error.code,
+          message: error.message || fallback,
+          details,
+        };
       case "DIVISION_FULL":
         return {
           code: error.code,

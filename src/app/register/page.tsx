@@ -10,6 +10,7 @@ import type {
   HowToRegisterData,
   PaymentSlip,
   Player,
+  RegistrationPlan,
   Team,
 } from "@/lib/types";
 import { AuthGuard } from "@/components/portal/AuthGuard";
@@ -55,12 +56,63 @@ function inferInitialStep(team: Team): StepNum {
   return 4;
 }
 
+function inferInitialPlanStep(team: Team, group: Team[]): StepNum {
+  const all = group.length > 0 ? group : [team];
+  if (all.some((t) => (t.players?.length ?? 0) < 6)) return 2;
+  const hasSlip = all.some(
+    (t) => (t.paymentSlips?.length ?? 0) + (t.latestSlip ? 1 : 0) > 0,
+  );
+  return hasSlip ? 4 : 3;
+}
+
 function getTeamSlips(team: Team | null): PaymentSlip[] {
   if (!team) return [];
   if (team.paymentSlips && team.paymentSlips.length > 0) {
     return team.paymentSlips;
   }
   return team.latestSlip ? [team.latestSlip] : [];
+}
+
+interface PlanTeamForm {
+  division: "MENS_INDUSTRY" | "WOMENS_INDUSTRY";
+  teamName: string;
+  captainName: string;
+  captainEmail: string;
+  captainPhone: string;
+  viceCaptainPhone: string;
+}
+
+function buildPlanTeamForms(
+  plan: RegistrationPlan | undefined,
+  previous: PlanTeamForm[],
+  defaults: Pick<PlanTeamForm, "captainName" | "captainEmail" | "captainPhone">,
+): PlanTeamForm[] {
+  if (!plan) return [];
+  const divisions: PlanTeamForm["division"][] = [
+    ...Array<PlanTeamForm["division"]>(plan.mensTeams).fill("MENS_INDUSTRY"),
+    ...Array<PlanTeamForm["division"]>(plan.womensTeams).fill(
+      "WOMENS_INDUSTRY",
+    ),
+  ];
+  const used = new Set<number>();
+  return divisions.map((division, idx) => {
+    // Keep what the user already typed for a team of the same division.
+    const prevIdx = previous.findIndex(
+      (p, i) => p.division === division && !used.has(i),
+    );
+    if (prevIdx >= 0) {
+      used.add(prevIdx);
+      return previous[prevIdx];
+    }
+    return {
+      division,
+      teamName: "",
+      captainName: idx === 0 ? defaults.captainName : "",
+      captainEmail: idx === 0 ? defaults.captainEmail : "",
+      captainPhone: idx === 0 ? defaults.captainPhone : "",
+      viceCaptainPhone: "",
+    };
+  });
 }
 
 function RegistrationWizardContent() {
@@ -86,6 +138,12 @@ function RegistrationWizardContent() {
   const [savingStep1, setSavingStep1] = useState(false);
   const [step1Error, setStep1Error] = useState<string | null>(null);
 
+  // Plan (combo) registration state — companies only
+  const [planTeams, setPlanTeams] = useState<Team[]>([]);
+  const [planCode, setPlanCode] = useState<string>("");
+  const [planForms, setPlanForms] = useState<PlanTeamForm[]>([]);
+  const [submittedPlanTeams, setSubmittedPlanTeams] = useState<Team[]>([]);
+
   // Slip preview modal
   const [previewSlip, setPreviewSlip] = useState<PaymentSlip | null>(null);
 
@@ -107,6 +165,7 @@ function RegistrationWizardContent() {
     async function load() {
       setLoadingInit(true);
       setInitError(null);
+      let planTeamsForStep: Team[] = [];
       try {
         const [guide, existingTeam] = await Promise.all([
           apiFetch<HowToRegisterData>("/api/v1/public/how-to-register", {
@@ -123,6 +182,29 @@ function RegistrationWizardContent() {
         setHowToData(guide ? normalizeHowToRegisterData(guide) : null);
 
         if (existingTeam) {
+          if (existingTeam.registrationGroupId) {
+            const mine = await apiFetch<Team[] | { teams?: Team[] }>(
+              "/api/v1/teams/my",
+              { method: "GET" },
+            );
+            const list = Array.isArray(mine) ? mine : (mine.teams ?? []);
+            const groupIds = list
+              .filter(
+                (t) => t.registrationGroupId === existingTeam.registrationGroupId,
+              )
+              .map((t) => t.id);
+            const full = await Promise.all(
+              groupIds.map((id) =>
+                id === existingTeam.id
+                  ? Promise.resolve(existingTeam)
+                  : apiFetch<Team>(`/api/v1/teams/${id}`, { method: "GET" }),
+              ),
+            );
+            if (!active) return;
+            planTeamsForStep = full;
+            setPlanTeams(full);
+            setPlanCode(existingTeam.registrationPlan ?? "");
+          }
           setTeam(existingTeam);
           setDivision(existingTeam.division);
           setTeamName(existingTeam.teamName);
@@ -131,7 +213,11 @@ function RegistrationWizardContent() {
           setCaptainEmail(existingTeam.captainEmail);
           setCaptainPhone(existingTeam.captainPhone);
           setViceCaptainPhone(existingTeam.viceCaptainPhone ?? "");
-          setStep(inferInitialStep(existingTeam));
+          setStep(
+            existingTeam.registrationGroupId
+              ? inferInitialPlanStep(existingTeam, planTeamsForStep)
+              : inferInitialStep(existingTeam),
+          );
         } else if (user) {
           setOrganizationName((prev) => prev || user.organizationName || "");
           setCaptainName((prev) => prev || user.fullName || "");
@@ -183,6 +269,122 @@ function RegistrationWizardContent() {
   const players = team?.players ?? [];
   const canEditDraft =
     !team || team.status === "DRAFT" || team.status === "CHANGES_REQUESTED";
+
+  const plans = useMemo(() => howToData?.registrationPlans ?? [], [howToData]);
+  const isPlanTeam = planTeams.length > 0;
+  // Companies creating a new registration choose a plan first.
+  const isPlanCreate =
+    !team && user?.organizationType === "INDUSTRY" && plans.length > 0;
+  const selectedPlan = plans.find((p) => p.code === planCode);
+  const planTotal = team?.planTotalLkr ?? selectedPlan?.totalFeeLkr ?? 0;
+  const slipTeam = isPlanTeam ? planTeams[0] : team;
+  const planSlips = useMemo(
+    () => (isPlanTeam ? getTeamSlips(planTeams[0] ?? null) : []),
+    [isPlanTeam, planTeams],
+  );
+  const allSquadsReady = isPlanTeam
+    ? planTeams.every((t) => (t.players?.length ?? 0) >= 6)
+    : players.length >= 6;
+  const hasAnySlip = isPlanTeam
+    ? planTeams.some((t) => getTeamSlips(t).length > 0)
+    : slips.length > 0;
+
+  const shownSlips = isPlanTeam ? planSlips : slips;
+
+  function applyTeamUpdate(id: string, updater: (t: Team) => Team) {
+    setPlanTeams((prev) => prev.map((t) => (t.id === id ? updater(t) : t)));
+    setTeam((prev) => (prev && prev.id === id ? updater(prev) : prev));
+  }
+
+  function handlePlanChange(code: string) {
+    setPlanCode(code);
+    setPlanForms((prev) =>
+      buildPlanTeamForms(
+        plans.find((p) => p.code === code),
+        prev,
+        {
+          captainName: user?.fullName ?? "",
+          captainEmail: user?.email ?? "",
+          captainPhone: user?.phone ?? "",
+        },
+      ),
+    );
+  }
+
+  function updatePlanForm(idx: number, patch: Partial<PlanTeamForm>) {
+    setPlanForms((prev) =>
+      prev.map((f, i) => (i === idx ? { ...f, ...patch } : f)),
+    );
+  }
+
+  async function handlePlanSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setStep1Error(null);
+
+    if (!selectedPlan) {
+      setStep1Error("Please choose a registration plan.");
+      return;
+    }
+    const org = organizationName.trim();
+    const teams = planForms.map((f) => ({
+      division: f.division,
+      teamName: f.teamName.trim(),
+      captainName: f.captainName.trim(),
+      captainEmail: f.captainEmail.trim(),
+      captainPhone: f.captainPhone.trim(),
+      viceCaptainPhone: f.viceCaptainPhone.trim() || null,
+    }));
+    if (
+      !org ||
+      teams.length === 0 ||
+      teams.some(
+        (t) =>
+          !t.teamName || !t.captainName || !t.captainEmail || !t.captainPhone,
+      )
+    ) {
+      setStep1Error("Please complete all required fields for every team.");
+      return;
+    }
+
+    setSavingStep1(true);
+    try {
+      const result = await apiFetch<{
+        registrationGroupId: string;
+        teams: Team[];
+      }>("/api/v1/teams/plans", {
+        method: "POST",
+        body: JSON.stringify({
+          plan: selectedPlan.code,
+          organizationName: org,
+          teams,
+        }),
+      });
+      const first = result.teams?.[0];
+      if (!first) {
+        setStep1Error("Plan created, but no teams were returned.");
+        return;
+      }
+      // The wizard reload (keyed on teamId) loads the whole plan.
+      router.replace(`/register?teamId=${encodeURIComponent(first.id)}`);
+    } catch (err) {
+      setStep1Error(
+        mapPortalApiError(err, "Unable to create your registration plan.")
+          .message,
+      );
+    } finally {
+      setSavingStep1(false);
+    }
+  }
+
+  async function reloadPlanTeams() {
+    const refreshed = await Promise.all(
+      planTeams.map((t) =>
+        apiFetch<Team>(`/api/v1/teams/${t.id}`, { method: "GET" }),
+      ),
+    );
+    setPlanTeams(refreshed);
+    setTeam((prev) => refreshed.find((t) => t.id === prev?.id) ?? prev);
+  }
 
   async function handleStep1Submit(e: React.FormEvent) {
     e.preventDefault();
@@ -246,11 +448,31 @@ function RegistrationWizardContent() {
   }
 
   function handleSquadSaved(savedPlayers: Player[]) {
-    setTeam((prev) => (prev ? { ...prev, players: savedPlayers } : prev));
+    if (!team) return;
+    applyTeamUpdate(team.id, (t) => ({ ...t, players: savedPlayers }));
+    if (isPlanTeam) {
+      const next = planTeams.find(
+        (t) => t.id !== team.id && (t.players?.length ?? 0) < 6,
+      );
+      if (next) {
+        setTeam(next);
+        return;
+      }
+    }
     setStep(3);
   }
 
-  function handleSlipUploaded(slip: PaymentSlip) {
+  async function handleSlipUploaded(slip: PaymentSlip) {
+    if (isPlanTeam) {
+      // The server copies the slip onto every plan team; refetch to see them.
+      try {
+        await reloadPlanTeams();
+      } catch {
+        // Fall through; the uploading team is updated below.
+      }
+      setStep(4);
+      return;
+    }
     setTeam((prev) => {
       if (!prev) return prev;
       const existing = prev.paymentSlips ?? [];
@@ -297,7 +519,49 @@ function RegistrationWizardContent() {
     }
   }
 
+  async function handlePlanFinalSubmit() {
+    setSubmitError(null);
+    setSubmitting(true);
+    const done: Team[] = [];
+    let current: Team | null = null;
+    try {
+      for (const t of planTeams) {
+        if (t.status !== "DRAFT" && t.status !== "CHANGES_REQUESTED") {
+          done.push(t);
+          continue;
+        }
+        current = t;
+        const submitted = await apiFetch<Team>(
+          `/api/v1/teams/${t.id}/submit`,
+          { method: "POST", body: JSON.stringify({}) },
+        );
+        done.push({ ...t, ...submitted });
+      }
+      setPlanTeams(done);
+      setSubmittedPlanTeams(done);
+      setSubmittedTeam(done[0] ?? null);
+    } catch (err) {
+      const mapped = mapPortalApiError(
+        err,
+        "Unable to submit team registration. Please review your details.",
+      );
+      // Keep teams already submitted in sync so a retry only sends the rest.
+      setPlanTeams((prev) =>
+        prev.map((t) => done.find((d) => d.id === t.id) ?? t),
+      );
+      setSubmitError({
+        ...mapped,
+        message: current
+          ? `${current.teamName}: ${mapped.message}`
+          : mapped.message,
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   async function handleFinalSubmit() {
+    if (isPlanTeam) return handlePlanFinalSubmit();
     if (!team) return;
     setSubmitError(null);
     setSubmitting(true);
@@ -371,15 +635,49 @@ function RegistrationWizardContent() {
         <div className="mt-3 flex justify-center">
           <TeamStatusBadge status={submittedTeam.status} />
         </div>
-        <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate">
-          <strong>{submittedTeam.teamName}</strong> has been submitted for{" "}
-          <strong>
-            {getDivisionLabel(submittedTeam.division, divisionOptions)}
-          </strong>
-          . Our committee will verify your payment slip and squad details and
-          notify you by email (check your inbox and spam folder for updates).
-        </p>
-        {submittedTeam.registrationCode && (
+        {submittedPlanTeams.length > 0 ? (
+          <div className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate">
+            <p>
+              Your {submittedTeam.registrationPlan ?? "plan"} registration (
+              {formatLkr(submittedTeam.planTotalLkr)}) has been submitted. Our
+              committee will verify your payment slip and squad details and
+              notify you by email (check your inbox and spam folder for
+              updates).
+            </p>
+            <ul className="mt-3 space-y-1 text-left">
+              {submittedPlanTeams.map((t) => (
+                <li
+                  key={t.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-azure/15 bg-pale/40 px-4 py-2"
+                >
+                  <span>
+                    <strong className="text-night">{t.teamName}</strong> ·{" "}
+                    {getDivisionLabel(t.division, divisionOptions)}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    {t.registrationCode && (
+                      <span className="font-mono text-xs font-bold text-azure">
+                        {t.registrationCode}
+                      </span>
+                    )}
+                    <TeamStatusBadge status={t.status} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate">
+            <strong>{submittedTeam.teamName}</strong> has been submitted for{" "}
+            <strong>
+              {getDivisionLabel(submittedTeam.division, divisionOptions)}
+            </strong>
+            . Our committee will verify your payment slip and squad details and
+            notify you by email (check your inbox and spam folder for
+            updates).
+          </p>
+        )}
+        {submittedPlanTeams.length === 0 && submittedTeam.registrationCode && (
           <p className="mt-3 font-mono text-sm font-bold text-azure">
             Registration Code: {submittedTeam.registrationCode}
           </p>
@@ -452,8 +750,8 @@ function RegistrationWizardContent() {
             (s.num === 4 && Boolean(team?.id));
           const isComplete =
             (s.num === 1 && Boolean(team?.id)) ||
-            (s.num === 2 && players.length >= 6) ||
-            (s.num === 3 && slips.length > 0);
+            (s.num === 2 && allSquadsReady) ||
+            (s.num === 3 && hasAnySlip);
 
           return (
             <button
@@ -489,8 +787,178 @@ function RegistrationWizardContent() {
         })}
       </nav>
 
+      {/* Step 1 (companies): choose a plan and create all its teams */}
+      {step === 1 && isPlanCreate && (
+        <section className="rounded-2xl border border-azure/15 bg-white p-6 shadow-xs sm:p-8">
+          <div className="mb-6 border-b border-azure/10 pb-4">
+            <h2 className="big text-3xl text-night">
+              Step 1: Choose Plan &amp; Create Teams
+            </h2>
+            <p className="mt-1 text-sm text-slate">
+              Pick one plan, enter details for every team in it, and pay once.
+              The Bronze Partnership fee is included in the plan total.
+            </p>
+          </div>
+
+          <form onSubmit={handlePlanSubmit} className="space-y-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate">
+                  Registration Plan *
+                </label>
+                <select
+                  value={planCode}
+                  onChange={(e) => handlePlanChange(e.target.value)}
+                  required
+                  className={inputClass}
+                >
+                  <option value="" disabled>
+                    Select a plan…
+                  </option>
+                  {plans.map((p) => (
+                    <option key={p.code} value={p.code}>
+                      {p.label} — {formatLkr(p.totalFeeLkr)}
+                    </option>
+                  ))}
+                </select>
+                {selectedPlan && (
+                  <p className="mt-1.5 text-xs font-semibold text-azure">
+                    {selectedPlan.mensTeams} men&apos;s +{" "}
+                    {selectedPlan.womensTeams} women&apos;s team(s) · Total{" "}
+                    {formatLkr(selectedPlan.totalFeeLkr)}
+                  </p>
+                )}
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate">
+                  Company Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={organizationName}
+                  onChange={(e) => setOrganizationName(e.target.value)}
+                  placeholder="e.g. Acme Tech"
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            {planForms.map((f, idx) => (
+              <fieldset
+                key={`${f.division}-${idx}`}
+                className="rounded-xl border border-azure/15 bg-pale/30 p-4"
+              >
+                <legend className="px-2 text-sm font-bold text-deep">
+                  Team {idx + 1} · {getDivisionLabel(f.division, divisionOptions)}
+                </legend>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate">
+                      Team Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={f.teamName}
+                      onChange={(e) =>
+                        updatePlanForm(idx, { teamName: e.target.value })
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate">
+                      Captain Full Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={f.captainName}
+                      onChange={(e) =>
+                        updatePlanForm(idx, { captainName: e.target.value })
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate">
+                      Captain Email *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={f.captainEmail}
+                      onChange={(e) =>
+                        updatePlanForm(idx, { captainEmail: e.target.value })
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate">
+                      Captain Phone *
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      value={f.captainPhone}
+                      onChange={(e) =>
+                        updatePlanForm(idx, { captainPhone: e.target.value })
+                      }
+                      placeholder="+94 77 123 4567"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate">
+                      Vice-Captain Phone (Optional)
+                    </label>
+                    <input
+                      type="tel"
+                      value={f.viceCaptainPhone}
+                      onChange={(e) =>
+                        updatePlanForm(idx, {
+                          viceCaptainPhone: e.target.value,
+                        })
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              </fieldset>
+            ))}
+
+            {step1Error && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+              >
+                {step1Error}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <Link
+                href="/how-to-register"
+                className="text-sm font-semibold text-azure hover:underline"
+              >
+                Review registration rules
+              </Link>
+              <button
+                type="submit"
+                disabled={savingStep1 || !selectedPlan}
+                className="inline-flex min-h-[44px] items-center rounded-lg bg-azure px-6 py-2.5 text-sm font-bold text-white transition hover:bg-ocean disabled:opacity-60"
+              >
+                {savingStep1 ? "Creating Teams..." : "Create Teams & Continue"}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
+
       {/* Step 1: Team Info */}
-      {step === 1 && (
+      {step === 1 && !isPlanCreate && (
         <section className="rounded-2xl border border-azure/15 bg-white p-6 shadow-xs sm:p-8">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-azure/10 pb-4">
             <div>
@@ -512,7 +980,7 @@ function RegistrationWizardContent() {
                 </label>
                 <select
                   value={division}
-                  disabled={!canEditDraft}
+                  disabled={!canEditDraft || isPlanTeam}
                   onChange={(e) => setDivision(e.target.value as DivisionCode)}
                   className={inputClass}
                 >
@@ -681,7 +1149,32 @@ function RegistrationWizardContent() {
             </button>
           </div>
 
+          {isPlanTeam && (
+            <div className="mb-5 flex flex-wrap gap-2">
+              {planTeams.map((t) => {
+                const ready = (t.players?.length ?? 0) >= 6;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTeam(t)}
+                    className={`rounded-lg border px-3.5 py-2 text-xs font-semibold ${
+                      t.id === team.id
+                        ? "border-azure bg-azure text-white"
+                        : "border-azure/25 bg-white text-azure hover:bg-pale"
+                    }`}
+                  >
+                    {ready ? "✓ " : ""}
+                    {t.teamName} ·{" "}
+                    {getDivisionLabel(t.division, divisionOptions)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <SquadEditor
+            key={team.id}
             teamId={team.id}
             division={team.division}
             divisionsConfig={divisionOptions}
@@ -689,7 +1182,11 @@ function RegistrationWizardContent() {
             captainName={team.captainName}
             disabled={!canEditDraft}
             disabledReason="This team can no longer be edited in the registration wizard."
-            submitLabel="Save Squad & Continue to Payment"
+            submitLabel={
+              isPlanTeam && planTeams.some((t) => t.id !== team.id && (t.players?.length ?? 0) < 6)
+                ? "Save Squad & Continue to Next Team"
+                : "Save Squad & Continue to Payment"
+            }
             onSaved={handleSquadSaved}
           />
         </section>
@@ -705,7 +1202,18 @@ function RegistrationWizardContent() {
               </h2>
               <p className="mt-1 text-sm text-slate">
                 Upload proof of payment (max 5 MB, JPEG/PNG/WebP/PDF) for{" "}
-                <strong className="text-night">{team.teamName}</strong>.
+                {isPlanTeam ? (
+                  <>
+                    your whole plan. Upload <strong>one</strong> slip for the
+                    full amount of{" "}
+                    <strong className="text-night">{formatLkr(planTotal)}</strong>
+                    ; it is applied to all {planTeams.length} teams.
+                  </>
+                ) : (
+                  <>
+                    <strong className="text-night">{team.teamName}</strong>.
+                  </>
+                )}
               </p>
             </div>
             <button
@@ -731,7 +1239,7 @@ function RegistrationWizardContent() {
             </div>
           )}
 
-          {slips.length > 0 && (
+          {(isPlanTeam ? planSlips : slips).length > 0 && (
             <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-bold text-emerald-900">
@@ -746,7 +1254,7 @@ function RegistrationWizardContent() {
                 </button>
               </div>
               <div className="space-y-2">
-                {slips.map((slip) => (
+                {shownSlips.map((slip) => (
                   <div
                     key={slip.id}
                     className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-white px-4 py-2.5 text-xs"
@@ -774,12 +1282,14 @@ function RegistrationWizardContent() {
           )}
 
           <PaymentSlipUploadForm
-            teamId={team.id}
+            teamId={(slipTeam ?? team).id}
             defaultAmountLkr={
-              team.feeAmountLkr || selectedDivisionCfg?.entryFeeLkr || 0
+              isPlanTeam
+                ? planTotal
+                : team.feeAmountLkr || selectedDivisionCfg?.entryFeeLkr || 0
             }
             submitLabel={
-              slips.length > 0
+              shownSlips.length > 0
                 ? "Upload Replacement Slip & Continue"
                 : "Upload Slip & Continue"
             }
@@ -850,6 +1360,57 @@ function RegistrationWizardContent() {
             </div>
           )}
 
+          {isPlanTeam && (
+            <div className="rounded-xl border border-azure/20 bg-pale/60 p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold tracking-wider text-deep uppercase">
+                  Plan {team.registrationPlan ?? planCode} · All Teams
+                </h3>
+                <span className="text-sm font-bold text-azure">
+                  Plan Total: {formatLkr(planTotal)}
+                </span>
+              </div>
+              <ul className="space-y-2 text-sm">
+                {planTeams.map((t) => {
+                  const count = t.players?.length ?? 0;
+                  return (
+                    <li
+                      key={t.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-azure/15 bg-white px-4 py-2.5"
+                    >
+                      <span>
+                        <strong className="text-night">{t.teamName}</strong> ·{" "}
+                        {getDivisionLabel(t.division, divisionOptions)}
+                      </span>
+                      <span className="flex items-center gap-3 text-xs">
+                        <span
+                          className={
+                            count >= 6
+                              ? "font-semibold text-emerald-700"
+                              : "font-semibold text-rose-700"
+                          }
+                        >
+                          {count} players
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTeam(t);
+                            setStep(2);
+                          }}
+                          className="font-semibold text-azure hover:underline"
+                        >
+                          Edit Squad
+                        </button>
+                        <TeamStatusBadge status={t.status} />
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
           {/* Team Summary */}
           <div className="rounded-xl border border-azure/15 bg-pale/40 p-5">
             <div className="mb-3 flex items-center justify-between">
@@ -892,10 +1453,14 @@ function RegistrationWizardContent() {
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-slate">Division Fee</dt>
+                <dt className="text-xs text-slate">
+                  {isPlanTeam ? "Plan Total" : "Division Fee"}
+                </dt>
                 <dd className="font-bold text-azure">
                   {formatLkr(
-                    team.feeAmountLkr || selectedDivisionCfg?.entryFeeLkr,
+                    isPlanTeam
+                      ? planTotal
+                      : team.feeAmountLkr || selectedDivisionCfg?.entryFeeLkr,
                   )}
                 </dd>
               </div>
@@ -968,7 +1533,7 @@ function RegistrationWizardContent() {
           <div className="rounded-xl border border-azure/15 bg-white p-5">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-bold tracking-wider text-deep uppercase">
-                Payment Slip ({slips.length})
+                Payment Slip ({shownSlips.length})
               </h3>
               <button
                 type="button"
@@ -978,13 +1543,13 @@ function RegistrationWizardContent() {
                 Upload / Change Slip
               </button>
             </div>
-            {slips.length === 0 ? (
+            {shownSlips.length === 0 ? (
               <p className="text-sm text-rose-700">
                 No payment slip uploaded yet. Please complete Step 3 first.
               </p>
             ) : (
               <div className="space-y-2">
-                {slips.map((slip) => (
+                {shownSlips.map((slip) => (
                   <div
                     key={slip.id}
                     className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-azure/15 bg-pale/40 px-4 py-2.5 text-xs"
@@ -1072,13 +1637,17 @@ function RegistrationWizardContent() {
               disabled={
                 submitting ||
                 !canEditDraft ||
-                players.length < 6 ||
-                slips.length === 0
+                !allSquadsReady ||
+                !hasAnySlip
               }
               onClick={handleFinalSubmit}
               className="inline-flex min-h-[48px] items-center rounded-lg bg-azure px-7 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-ocean disabled:opacity-60"
             >
-              {submitting ? "Submitting Registration..." : "Submit Registration"}
+              {submitting
+                ? "Submitting Registration..."
+                : isPlanTeam
+                  ? `Submit All ${planTeams.length} Teams`
+                  : "Submit Registration"}
             </button>
           </div>
         </section>

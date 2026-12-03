@@ -621,10 +621,16 @@ function DashboardContent() {
                         team.division,
                         howToData?.divisionsConfig,
                       )}{" "}
-                      · {team.organizationName} · Entry Fee:{" "}
+                      · {team.organizationName} ·{" "}
+                      {team.planTotalLkr != null ? "Plan Total" : "Entry Fee"}:{" "}
                       <strong className="text-night">
-                        {formatLkr(team.feeAmountLkr)}
+                        {formatLkr(team.planTotalLkr ?? team.feeAmountLkr)}
                       </strong>
+                      {team.registrationPlan && (
+                        <span className="ml-2 rounded-md bg-pale px-2 py-0.5 font-mono text-[11px] font-bold text-azure">
+                          {team.registrationPlan}
+                        </span>
+                      )}
                     </p>
                   </div>
 
@@ -802,7 +808,9 @@ function DashboardContent() {
                     </h4>
                     <PaymentSlipUploadForm
                       teamId={team.id}
-                      defaultAmountLkr={team.feeAmountLkr}
+                      defaultAmountLkr={
+                        team.planTotalLkr ?? team.feeAmountLkr
+                      }
                       submitLabel="Upload Payment Slip"
                       onUploaded={(slip) => {
                         updateTeamInState(team.id, (prev) => ({

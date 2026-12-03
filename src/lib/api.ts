@@ -744,6 +744,17 @@ export function normalizeHowToRegisterData(
       raw.divisionsConfig,
       fallback.divisionsConfig,
     ),
+    registrationPlans: Array.isArray(raw.registrationPlans)
+      ? raw.registrationPlans.map((p) => ({
+          code: p.code,
+          label: p.label ?? String(p.code),
+          mensTeams: Number(p.mensTeams ?? 0),
+          womensTeams: Number(p.womensTeams ?? 0),
+          teamFeeLkr: Number(p.teamFeeLkr ?? 0),
+          partnerFeeLkr: Number(p.partnerFeeLkr ?? 0),
+          totalFeeLkr: Number(p.totalFeeLkr ?? 0),
+        }))
+      : [],
     steps: Array.isArray(raw.steps) ? raw.steps : [],
     bankDetails: raw.bankDetails ?? null,
     contactEmail: raw.contactEmail ?? null,
