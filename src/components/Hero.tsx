@@ -98,6 +98,8 @@ export default function Hero({
         ball.style.setProperty("--ball", size + "px");
         trail.setAttribute("viewBox", `0 0 ${vw} ${vh}`);
         trailPath.setAttribute("d", `M${x0} ${y0}Q${x1} ${y1} ${x2} ${y2}`);
+        // Only reveal the ball once the logo has real dimensions to anchor it to.
+        ball.style.visibility = L.width > 0 ? "visible" : "hidden";
       };
 
       const paint = (p: number) => {
@@ -182,7 +184,7 @@ export default function Hero({
         <div
           ref={ballRef}
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-0 z-8 size-(--ball) origin-center"
+          className="pointer-events-none invisible absolute top-0 left-0 z-8 size-(--ball) origin-center"
         >
           <svg viewBox="0 0 200 200" className="block size-full overflow-visible drop-shadow-[0_12px_18px_rgba(8,58,99,0.24)]">
             <defs>
