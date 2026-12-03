@@ -134,7 +134,7 @@ export default function SignupPage() {
           <FormAlert
             variant="success"
             title="Account created — verify your email"
-            message={`We sent a verification link to ${createdEmail}. You can start drafting your squad now, and please verify your email before submitting your team registration.`}
+            message={`We sent a verification link to ${createdEmail} (please check your inbox and spam folder). You can start drafting your squad now, and please verify your email before submitting your team registration.`}
           />
           <Link
             href="/dashboard"
@@ -183,7 +183,7 @@ export default function SignupPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             error={fieldErrors.email}
-            hint="We will send a verification link to this address."
+            hint="We will send a verification link to this address (check your spam folder if you don't see it)."
           />
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

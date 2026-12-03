@@ -83,8 +83,8 @@ function VerifyEmailContent() {
       setResendFeedback({
         variant: "success",
         message: user?.email
-          ? `A new verification email has been sent to ${user.email}.`
-          : "A new verification email has been sent.",
+          ? `A new verification email has been sent to ${user.email}. Please check your inbox and spam folder.`
+          : "A new verification email has been sent. Please check your inbox and spam folder.",
       });
     } catch (error) {
       setResendFeedback({
@@ -149,7 +149,7 @@ function VerifyEmailContent() {
             <FormAlert
               variant="info"
               title="Check your inbox"
-              message="Open the verification link sent to your email address to verify your account."
+              message="Open the verification link sent to your email address (check your inbox and spam folder) to verify your account."
             />
           )
         ) : null}

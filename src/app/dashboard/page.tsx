@@ -416,7 +416,8 @@ function DashboardContent() {
               <p className="mt-1 text-xs leading-relaxed text-amber-900">
                 You can draft teams and build squads now, but you must verify
                 your email before submitting a registration to the organizing
-                committee.
+                committee. Please check your inbox and spam folder for the
+                verification link, or resend it below.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">

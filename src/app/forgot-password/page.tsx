@@ -73,7 +73,7 @@ export default function ForgotPasswordPage() {
           <FormAlert
             variant="success"
             title="Check your email"
-            message="If an account exists for that email address, we have sent password reset instructions. The link expires in 1 hour."
+            message="If an account exists for that email address, we have sent password reset instructions. Please check your inbox and spam folder. The link expires in 1 hour."
           />
           <div className="flex flex-col gap-3 sm:flex-row">
             <Link
