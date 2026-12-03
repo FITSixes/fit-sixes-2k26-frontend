@@ -377,7 +377,7 @@ function RegistrationWizardContent() {
             {getDivisionLabel(submittedTeam.division, divisionOptions)}
           </strong>
           . Our committee will verify your payment slip and squad details and
-          notify you by email.
+          notify you by email (check your inbox and spam folder for updates).
         </p>
         {submittedTeam.registrationCode && (
           <p className="mt-3 font-mono text-sm font-bold text-azure">
