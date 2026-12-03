@@ -242,7 +242,7 @@ export function mapPortalApiError(
         return {
           code: error.code,
           message:
-            "Your email address is not verified yet. Please verify your email before submitting your registration.",
+            "Your email address is not verified yet. Please check your inbox and spam folder for the verification link (or resend it) before submitting your registration.",
           details,
         };
       case "DUPLICATE_TEAM_NAME":

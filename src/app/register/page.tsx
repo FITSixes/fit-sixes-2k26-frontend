@@ -817,7 +817,8 @@ function RegistrationWizardContent() {
                   <p className="font-bold">Email Verification Required</p>
                   <p className="mt-0.5 text-xs text-amber-900">
                     Your account ({user?.email}) must be verified before you can
-                    submit this team for review.
+                    submit this team for review. Please check your inbox and
+                    spam folder for the verification link, or resend it.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
