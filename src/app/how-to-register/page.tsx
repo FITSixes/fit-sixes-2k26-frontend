@@ -22,7 +22,7 @@ const DEFAULT_STEPS = [
     stepNumber: 1,
     title: "Create & Verify Your Captain Account",
     description:
-      "Sign up with your university or industry email address and verify it using the link sent to your inbox.",
+      "Sign up with your university or industry email address and verify it using the link sent to your inbox (check your spam folder if you don't see it).",
   },
   {
     stepNumber: 2,

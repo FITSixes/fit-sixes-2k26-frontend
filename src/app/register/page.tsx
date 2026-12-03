@@ -377,7 +377,7 @@ function RegistrationWizardContent() {
             {getDivisionLabel(submittedTeam.division, divisionOptions)}
           </strong>
           . Our committee will verify your payment slip and squad details and
-          notify you by email.
+          notify you by email (check your inbox and spam folder for updates).
         </p>
         {submittedTeam.registrationCode && (
           <p className="mt-3 font-mono text-sm font-bold text-azure">
@@ -817,7 +817,8 @@ function RegistrationWizardContent() {
                   <p className="font-bold">Email Verification Required</p>
                   <p className="mt-0.5 text-xs text-amber-900">
                     Your account ({user?.email}) must be verified before you can
-                    submit this team for review.
+                    submit this team for review. Please check your inbox and
+                    spam folder for the verification link, or resend it.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
