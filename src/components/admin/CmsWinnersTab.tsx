@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { apiFetch } from "@/lib/api";
-import type { DivisionCode, WinnerItem } from "@/lib/types";
+import type { WinnerItem } from "@/lib/types";
 import {
   ErrorBanner,
   LoadingState,
@@ -14,14 +14,16 @@ import {
 } from "./AdminUi";
 import { R2ImageUploader } from "./R2ImageUploader";
 import {
-  DIVISION_OPTIONS,
+  WINNER_DIVISION_OPTIONS,
   formatDivisionLabel,
   getErrorMessage,
+  toWinnerDivision,
+  type WinnerDivision,
 } from "./admin-utils";
 
 interface WinnerFormState {
   editionYear: number;
-  division: DivisionCode;
+  division: WinnerDivision;
   title: string;
   teamName: string;
   runnerUpTeamName: string;
@@ -32,7 +34,7 @@ interface WinnerFormState {
 
 const EMPTY_FORM: WinnerFormState = {
   editionYear: 2025,
-  division: "MENS_INDUSTRY",
+  division: "MENS",
   title: "",
   teamName: "",
   runnerUpTeamName: "",
@@ -79,7 +81,7 @@ export function CmsWinnersTab() {
     setEditingId(item.id ?? null);
     setForm({
       editionYear: item.editionYear,
-      division: item.division,
+      division: toWinnerDivision(item.division),
       title: item.title,
       teamName: item.teamName || item.team || "",
       runnerUpTeamName: item.runnerUpTeamName || "",
@@ -183,7 +185,7 @@ export function CmsWinnersTab() {
               id="winner-year"
               type="number"
               required
-              min={2000}
+              min={2018}
               max={2100}
               value={form.editionYear}
               onChange={(e) =>
@@ -204,16 +206,18 @@ export function CmsWinnersTab() {
               id="winner-division"
               value={form.division}
               onChange={(e) =>
-                setForm((prev) => ({ ...prev, division: e.target.value }))
+                setForm((prev) => ({
+                  ...prev,
+                  division: e.target.value as WinnerDivision,
+                }))
               }
               className={adminInputClass}
             >
-              {DIVISION_OPTIONS.map((opt) => (
+              {WINNER_DIVISION_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
               ))}
-              <option value="OPEN">Open</option>
             </select>
           </div>
 
@@ -224,6 +228,8 @@ export function CmsWinnersTab() {
             <input
               id="winner-order"
               type="number"
+              min={0}
+              max={32767}
               value={form.sortOrder}
               onChange={(e) =>
                 setForm((prev) => ({
@@ -242,6 +248,7 @@ export function CmsWinnersTab() {
             <input
               id="winner-title"
               type="text"
+              maxLength={100}
               required
               placeholder="e.g. 2024 men's champions"
               value={form.title}
@@ -259,6 +266,7 @@ export function CmsWinnersTab() {
             <input
               id="winner-team"
               type="text"
+              maxLength={120}
               required
               placeholder="e.g. Revocare Solutions"
               value={form.teamName}
@@ -276,6 +284,7 @@ export function CmsWinnersTab() {
             <input
               id="winner-runnerup"
               type="text"
+              maxLength={120}
               value={form.runnerUpTeamName}
               onChange={(e) =>
                 setForm((prev) => ({

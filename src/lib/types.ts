@@ -143,10 +143,13 @@ export interface MediaItem {
   isPublished?: boolean;
 }
 
+/** Winners archive divisions (backend enforces 'MENS' | 'WOMENS'). */
+export type WinnerDivisionCode = "MENS" | "WOMENS";
+
 export interface WinnerItem {
   id?: string;
   editionYear: number;
-  division: DivisionCode;
+  division: WinnerDivisionCode;
   title: string;
   team: string;
   teamName?: string;

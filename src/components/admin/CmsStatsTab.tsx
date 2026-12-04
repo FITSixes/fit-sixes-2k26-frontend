@@ -91,7 +91,7 @@ export function CmsStatsTab() {
             draft.mode === "AUTO_COMPUTED" && draft.computedSource
               ? draft.computedSource
               : null,
-          backgroundImageUrl: draft.backgroundImageUrl.trim(),
+          backgroundImageUrl: draft.backgroundImageUrl.trim() || undefined,
           sortOrder: Number(draft.sortOrder),
           isPublished: draft.isPublished,
         }),
@@ -154,6 +154,7 @@ export function CmsStatsTab() {
                   <label className={adminLabelClass}>Label</label>
                   <input
                     type="text"
+                    maxLength={60}
                     value={draft.label}
                     onChange={(e) =>
                       updateDraft(draft.id, { label: e.target.value })
@@ -166,6 +167,7 @@ export function CmsStatsTab() {
                   <label className={adminLabelClass}>Suffix</label>
                   <input
                     type="text"
+                    maxLength={8}
                     value={draft.suffix}
                     onChange={(e) =>
                       updateDraft(draft.id, { suffix: e.target.value })
