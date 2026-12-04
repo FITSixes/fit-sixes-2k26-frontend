@@ -251,7 +251,14 @@ export default function AdminTeamsPage() {
                         </p>
                       </td>
                       <td className="px-4 py-3 text-xs font-semibold text-text">
-                        {formatCurrencyLkr(team.feeAmountLkr)}
+                        {formatCurrencyLkr(
+                          team.planTotalLkr ?? team.feeAmountLkr,
+                        )}
+                        {team.registrationPlan && (
+                          <span className="block font-mono text-[10px] font-bold text-azure">
+                            {team.registrationPlan}
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <StatusBadge

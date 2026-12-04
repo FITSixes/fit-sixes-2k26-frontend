@@ -4,6 +4,7 @@ import type {
   DivisionCode,
   PaymentSlipStatus,
   TeamStatus,
+  WinnerDivisionCode,
 } from "@/lib/types";
 
 export const DIVISION_OPTIONS: { value: DivisionCode; label: string }[] = [
@@ -12,6 +13,20 @@ export const DIVISION_OPTIONS: { value: DivisionCode; label: string }[] = [
   { value: "MENS_UNIVERSITY", label: "Men's University" },
   { value: "WOMENS_UNIVERSITY", label: "Women's University" },
 ];
+
+export type WinnerDivision = WinnerDivisionCode;
+
+/** Winners archive uses its own division set (backend: z.enum(['MENS','WOMENS'])). */
+export const WINNER_DIVISION_OPTIONS: { value: WinnerDivision; label: string }[] =
+  [
+    { value: "MENS", label: "Men's" },
+    { value: "WOMENS", label: "Women's" },
+  ];
+
+/** Map any legacy/registration division code onto a valid winner division. */
+export function toWinnerDivision(division?: string | null): WinnerDivision {
+  return (division ?? "").toUpperCase().startsWith("WOMEN") ? "WOMENS" : "MENS";
+}
 
 export const TEAM_STATUS_OPTIONS: { value: TeamStatus; label: string }[] = [
   { value: "PENDING_VERIFICATION", label: "Pending Verification" },
@@ -94,7 +109,9 @@ export const SEVERITY_BADGES: Record<
 };
 
 export function formatDivisionLabel(division: string): string {
-  const match = DIVISION_OPTIONS.find((item) => item.value === division);
+  const match = [...DIVISION_OPTIONS, ...WINNER_DIVISION_OPTIONS].find(
+    (item) => item.value === division,
+  );
   return match ? match.label : division.replace(/_/g, " ");
 }
 

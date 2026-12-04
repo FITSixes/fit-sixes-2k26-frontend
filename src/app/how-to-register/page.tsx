@@ -233,6 +233,49 @@ export default async function HowToRegisterPage() {
           </div>
         </section>
 
+        {/* Company registration plans */}
+        {data.registrationPlans && data.registrationPlans.length > 0 && (
+          <section aria-labelledby="plans-heading">
+            <div className="mb-5">
+              <h2 id="plans-heading" className="big text-4xl text-night">
+                Company Registration Plans
+              </h2>
+              <p className="mt-1 text-sm text-slate">
+                Companies pick one plan, register all its teams together, and
+                pay once. The Bronze Partnership fee is included in the total.
+              </p>
+            </div>
+            <div className="overflow-x-auto rounded-2xl border border-azure/15 bg-white shadow-xs">
+              <table className="w-full min-w-[560px] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-azure/15 bg-pale/70 text-xs font-bold tracking-wider text-deep uppercase">
+                    <th className="px-5 py-3.5">Plan</th>
+                    <th className="px-5 py-3.5">Men&apos;s Teams</th>
+                    <th className="px-5 py-3.5">Women&apos;s Teams</th>
+                    <th className="px-5 py-3.5">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-azure/10">
+                  {data.registrationPlans.map((plan) => (
+                    <tr key={plan.code} className="hover:bg-pale/30">
+                      <td className="px-5 py-4 font-bold text-night">
+                        {plan.label}
+                      </td>
+                      <td className="px-5 py-4 text-text">{plan.mensTeams}</td>
+                      <td className="px-5 py-4 text-text">
+                        {plan.womensTeams}
+                      </td>
+                      <td className="px-5 py-4 font-bold text-azure">
+                        {formatLkr(plan.totalFeeLkr)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
         {/* Bank Details + Contact Info */}
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div className="rounded-2xl border border-azure/15 bg-white p-6 shadow-xs">
