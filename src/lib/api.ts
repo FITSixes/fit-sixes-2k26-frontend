@@ -537,15 +537,8 @@ function inferYearFromTitle(title: string): number {
   return match ? Number(match[1]) : 2024;
 }
 
-function inferDivisionFromTitle(title: string): string {
-  const lower = title.toLowerCase();
-  if (lower.includes("women")) {
-    return "WOMENS";
-  }
-  if (lower.includes("men")) {
-    return "MENS";
-  }
-  return "OPEN";
+function inferDivisionFromTitle(title: string): "MENS" | "WOMENS" {
+  return title.toLowerCase().includes("women") ? "WOMENS" : "MENS";
 }
 
 function normalizeWinnerItem(

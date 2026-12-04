@@ -189,6 +189,7 @@ export function CmsPartnersTab() {
             <input
               id="partner-name"
               type="text"
+              maxLength={120}
               required
               value={form.name}
               onChange={(e) =>
@@ -226,7 +227,7 @@ export function CmsPartnersTab() {
               id="partner-year"
               type="number"
               required
-              min={2000}
+              min={2018}
               max={2100}
               value={form.editionYear}
               onChange={(e) =>
@@ -262,6 +263,8 @@ export function CmsPartnersTab() {
             <input
               id="partner-order"
               type="number"
+              min={0}
+              max={32767}
               value={form.sortOrder}
               onChange={(e) =>
                 setForm((prev) => ({
