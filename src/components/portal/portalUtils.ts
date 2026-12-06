@@ -6,7 +6,6 @@ import type {
   PaymentMethod,
   PlayerRole,
   TeamStatus,
-  TshirtSize,
 } from "@/lib/types";
 
 export const MAX_PAYMENT_SLIP_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -48,15 +47,6 @@ export const PAYMENT_METHOD_OPTIONS: {
   { value: "BANK_TRANSFER", label: "Bank Transfer" },
   { value: "ONLINE_TRANSFER", label: "Online Transfer" },
   { value: "CASH_DEPOSIT", label: "Cash Deposit" },
-];
-
-export const TSHIRT_SIZE_OPTIONS: TshirtSize[] = [
-  "XS",
-  "S",
-  "M",
-  "L",
-  "XL",
-  "XXL",
 ];
 
 export function formatLkr(amount: number | null | undefined): string {
@@ -129,8 +119,6 @@ export interface SquadDraftInput {
   isSubstitute: boolean;
   identifierType: IdentifierType;
   identifierNumber: string;
-  jerseyNumber?: string | number | null;
-  tshirtSize?: TshirtSize | "" | null;
 }
 
 export function validateSquadDraft(
@@ -185,19 +173,6 @@ export function validateSquadDraft(
       );
     } else {
       seenIds.set(idNorm, rowNum);
-    }
-
-    if (
-      player.jerseyNumber !== undefined &&
-      player.jerseyNumber !== null &&
-      String(player.jerseyNumber).trim() !== ""
-    ) {
-      const jersey = Number(player.jerseyNumber);
-      if (!Number.isInteger(jersey) || jersey < 0 || jersey > 999) {
-        errors.push(
-          `Player #${rowNum}: Jersey number must be a whole number between 0 and 999.`,
-        );
-      }
     }
   });
 

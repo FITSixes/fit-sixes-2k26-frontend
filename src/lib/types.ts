@@ -290,8 +290,6 @@ export type PlayerRole =
 
 export type IdentifierType = "NIC" | "UNIVERSITY_ID" | "COMPANY_ID";
 
-export type TshirtSize = "XS" | "S" | "M" | "L" | "XL" | "XXL";
-
 export interface Player {
   id: string;
   teamId: string;
@@ -301,8 +299,6 @@ export interface Player {
   isSubstitute: boolean;
   identifierType: IdentifierType;
   identifierNumber: string;
-  jerseyNumber?: number | null;
-  tshirtSize?: TshirtSize | null;
   createdAt?: string;
   updatedAt?: string;
 }

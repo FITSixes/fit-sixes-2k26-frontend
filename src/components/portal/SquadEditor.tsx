@@ -8,12 +8,10 @@ import type {
   IdentifierType,
   Player,
   PlayerRole,
-  TshirtSize,
 } from "@/lib/types";
 import {
   IDENTIFIER_TYPE_OPTIONS,
   PLAYER_ROLE_OPTIONS,
-  TSHIRT_SIZE_OPTIONS,
   getSquadBounds,
   mapPortalApiError,
   validateSquadDraft,
@@ -44,8 +42,6 @@ function makeEmptyRow(
     isSubstitute: false,
     identifierType: defaultIdentifierTypeForDivision(division),
     identifierNumber: "",
-    jerseyNumber: "",
-    tshirtSize: "",
   };
 }
 
@@ -64,11 +60,6 @@ function toSquadRows(
       isSubstitute: p.isSubstitute,
       identifierType: p.identifierType,
       identifierNumber: p.identifierNumber,
-      jerseyNumber:
-        p.jerseyNumber !== null && p.jerseyNumber !== undefined
-          ? String(p.jerseyNumber)
-          : "",
-      tshirtSize: p.tshirtSize ?? "",
     }));
   }
 
@@ -184,19 +175,14 @@ export function SquadEditor({
       return;
     }
 
-    const payload = rows.map((row) => {
-      const jerseyRaw = String(row.jerseyNumber ?? "").trim();
-      return {
-        fullName: row.fullName.trim(),
-        role: row.role as PlayerRole,
-        isCaptain: row.isCaptain,
-        isSubstitute: row.isSubstitute,
-        identifierType: row.identifierType,
-        identifierNumber: row.identifierNumber.trim(),
-        ...(jerseyRaw !== "" ? { jerseyNumber: Number(jerseyRaw) } : {}),
-        ...(row.tshirtSize ? { tshirtSize: row.tshirtSize as TshirtSize } : {}),
-      };
-    });
+    const payload = rows.map((row) => ({
+      fullName: row.fullName.trim(),
+      role: row.role as PlayerRole,
+      isCaptain: row.isCaptain,
+      isSubstitute: row.isSubstitute,
+      identifierType: row.identifierType,
+      identifierNumber: row.identifierNumber.trim(),
+    }));
 
     setSaving(true);
     try {
@@ -440,48 +426,6 @@ export function SquadEditor({
                   placeholder="e.g. 200123456789"
                   className={inputClass}
                 />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate">
-                    Jersey #
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={999}
-                    disabled={disabled}
-                    value={row.jerseyNumber ?? ""}
-                    onChange={(e) =>
-                      updateRow(idx, { jerseyNumber: e.target.value })
-                    }
-                    placeholder="7"
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate">
-                    Tee Size
-                  </label>
-                  <select
-                    disabled={disabled}
-                    value={row.tshirtSize ?? ""}
-                    onChange={(e) =>
-                      updateRow(idx, {
-                        tshirtSize: (e.target.value || "") as TshirtSize | "",
-                      })
-                    }
-                    className={inputClass}
-                  >
-                    <option value="">—</option>
-                    {TSHIRT_SIZE_OPTIONS.map((size) => (
-                      <option key={size} value={size}>
-                        {size}
-                      </option>
-                    ))}
-                  </select>
-                </div>
               </div>
             </div>
           </div>

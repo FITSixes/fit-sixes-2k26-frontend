@@ -321,7 +321,6 @@ export function TeamDetailDrawer({
                       <th className="px-3 py-2">Role</th>
                       <th className="px-3 py-2">Tag</th>
                       <th className="px-3 py-2">Identifier</th>
-                      <th className="px-3 py-2">Kit</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-azure/10">
@@ -351,10 +350,6 @@ export function TeamDetailDrawer({
                         </td>
                         <td className="px-3 py-2 font-mono text-xs text-text">
                           {player.identifierType}: {player.identifierNumber}
-                        </td>
-                        <td className="px-3 py-2 text-xs text-slate">
-                          {player.jerseyNumber ? `#${player.jerseyNumber}` : "—"}
-                          {player.tshirtSize ? ` · ${player.tshirtSize}` : ""}
                         </td>
                       </tr>
                     ))}
