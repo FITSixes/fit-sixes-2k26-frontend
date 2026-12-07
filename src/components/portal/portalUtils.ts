@@ -5,6 +5,7 @@ import type {
   IdentifierType,
   PaymentMethod,
   PlayerRole,
+  TeamCount,
   TeamStatus,
 } from "@/lib/types";
 
@@ -54,6 +55,14 @@ export function formatLkr(amount: number | null | undefined): string {
     return "LKR 0";
   }
   return `LKR ${new Intl.NumberFormat("en-LK").format(amount)}`;
+}
+
+export function formatTeamCount(count: TeamCount | undefined): string {
+  if (!count) return "";
+  const spots = count.isFull
+    ? "Full"
+    : `${count.spotsLeft} spot${count.spotsLeft === 1 ? "" : "s"} left`;
+  return `${count.registeredTeams} of ${count.maxTeams} teams registered · ${spots}`;
 }
 
 export function formatDateTime(

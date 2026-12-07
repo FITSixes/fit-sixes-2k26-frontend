@@ -737,6 +737,7 @@ export function normalizeHowToRegisterData(
       raw.divisionsConfig,
       fallback.divisionsConfig,
     ),
+    teamCounts: raw.teamCounts ?? {},
     registrationPlans: Array.isArray(raw.registrationPlans)
       ? raw.registrationPlans.map((p) => ({
           code: p.code,

@@ -79,7 +79,20 @@ export interface DivisionConfig {
   enabled?: boolean;
 }
 
+export interface TeamCount {
+  maxTeams: number;
+  registeredTeams: number;
+  approvedTeams: number;
+  pendingTeams: number;
+  spotsLeft: number;
+  isFull: boolean;
+}
+
+/** Keyed by division code; only divisions in the config are included. */
+export type TeamCounts = Record<string, TeamCount>;
+
 export interface EventConfig {
+  teamCounts?: TeamCounts;
   id?: string;
   editionYear: number;
   eventName?: string;
@@ -258,6 +271,7 @@ export interface RegistrationPlan {
 }
 
 export interface HowToRegisterData {
+  teamCounts?: TeamCounts;
   registrationPlans?: RegistrationPlan[];
   editionYear?: number;
   registrationOpenAt: string | null;

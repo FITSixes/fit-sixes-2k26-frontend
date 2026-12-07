@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { fetchHowToRegisterData } from "@/lib/api";
 import { SPONSORSHIP_COORDINATORS } from "@/lib/data";
+import { RegistrationDeadlineBanner } from "@/components/RegistrationDeadlineBanner";
 import { CoordinatorAvatar } from "@/components/portal/CoordinatorAvatar";
 import { MarkdownGuide } from "@/components/portal/MarkdownGuide";
 import { PortalPublicHeader } from "@/components/portal/PortalHeader";
 import {
   formatDateTime,
   formatLkr,
+  formatTeamCount,
   getDivisionLabel,
 } from "@/components/portal/portalUtils";
 
@@ -111,6 +113,8 @@ export default async function HowToRegisterPage() {
       </section>
 
       <main className="wrap space-y-12 py-12">
+        <RegistrationDeadlineBanner closeAt={data.registrationCloseAt} />
+
         {/* Key Dates */}
         <section aria-labelledby="key-dates-heading">
           <h2
@@ -194,7 +198,7 @@ export default async function HowToRegisterPage() {
                 <tr className="border-b border-azure/15 bg-pale/70 text-xs font-bold tracking-wider text-deep uppercase">
                   <th className="px-5 py-3.5">Division</th>
                   <th className="px-5 py-3.5">Entry Fee</th>
-                  <th className="px-5 py-3.5">Max Teams</th>
+                  <th className="px-5 py-3.5">Teams</th>
                   <th className="px-5 py-3.5">Squad Size</th>
                   <th className="px-5 py-3.5">Playing + Subs</th>
                 </tr>
@@ -212,7 +216,8 @@ export default async function HowToRegisterPage() {
                       {formatLkr(div.entryFeeLkr)}
                     </td>
                     <td className="px-5 py-4 font-semibold text-night">
-                      {div.maxTeams > 0 ? `${div.maxTeams} teams` : "Open"}
+                      {formatTeamCount(data.teamCounts?.[div.code]) ||
+                        (div.maxTeams > 0 ? `${div.maxTeams} teams` : "Open")}
                       {div.waitlistEnabled ? (
                         <span className="ml-2 rounded-full bg-pale px-2 py-0.5 text-[11px] font-semibold text-azure">
                           Waitlist enabled

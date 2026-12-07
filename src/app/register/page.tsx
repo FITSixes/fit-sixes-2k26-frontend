@@ -13,6 +13,7 @@ import type {
   RegistrationPlan,
   Team,
 } from "@/lib/types";
+import { RegistrationDeadlineBanner } from "@/components/RegistrationDeadlineBanner";
 import { AuthGuard } from "@/components/portal/AuthGuard";
 import { PaymentSlipUploadForm } from "@/components/portal/PaymentSlipUploadForm";
 import { PortalShell } from "@/components/portal/PortalHeader";
@@ -26,6 +27,7 @@ import {
   DIVISION_LABELS,
   formatDateTime,
   formatLkr,
+  formatTeamCount,
   getDivisionConfig,
   getDivisionLabel,
   mapPortalApiError,
@@ -775,6 +777,8 @@ function RegistrationWizardContent() {
 
   return (
     <div className="space-y-6">
+      <RegistrationDeadlineBanner closeAt={howToData?.registrationCloseAt} />
+
       {howToData && howToData.registrationOpen === false && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm text-amber-900">
           <strong>Registration Window Notice:</strong> Public registration is
@@ -927,12 +931,34 @@ function RegistrationWizardContent() {
                   <option value="" disabled>
                     Select a plan…
                   </option>
-                  {planOptions.map((p) => (
-                    <option key={p.code} value={p.code}>
-                      {p.label} — {formatLkr(p.totalFeeLkr)}
-                    </option>
-                  ))}
+                  {planOptions.map((p) => {
+                    const needed = neededTeamCounts(p, upgradeBase);
+                    const full =
+                      (needed.mens > 0 &&
+                        howToData?.teamCounts?.MENS_INDUSTRY?.isFull) ||
+                      (needed.womens > 0 &&
+                        howToData?.teamCounts?.WOMENS_INDUSTRY?.isFull);
+                    return (
+                      <option key={p.code} value={p.code}>
+                        {p.label} — {formatLkr(p.totalFeeLkr)}
+                        {full ? " (Full)" : ""}
+                      </option>
+                    );
+                  })}
                 </select>
+                <ul className="mt-1.5 space-y-0.5 text-xs text-slate">
+                  {["MENS_INDUSTRY", "WOMENS_INDUSTRY"].map((code) => {
+                    const count = howToData?.teamCounts?.[code];
+                    return count ? (
+                      <li key={code}>
+                        <strong>
+                          {getDivisionLabel(code, divisionOptions)}:
+                        </strong>{" "}
+                        {formatTeamCount(count)}
+                      </li>
+                    ) : null;
+                  })}
+                </ul>
                 {selectedPlan && (
                   <p className="mt-1.5 text-xs font-semibold text-azure">
                     {selectedPlan.mensTeams} men&apos;s +{" "}
@@ -1105,10 +1131,19 @@ function RegistrationWizardContent() {
                       {opt.entryFeeLkr > 0
                         ? ` — ${formatLkr(opt.entryFeeLkr)}`
                         : ""}
-                      {opt.maxTeams > 0 ? ` (Max ${opt.maxTeams} teams)` : ""}
+                      {howToData?.teamCounts?.[opt.code]
+                        ? ` (${formatTeamCount(howToData.teamCounts[opt.code])})`
+                        : opt.maxTeams > 0
+                          ? ` (Max ${opt.maxTeams} teams)`
+                          : ""}
                     </option>
                   ))}
                 </select>
+                {howToData?.teamCounts?.[division] && (
+                  <p className="mt-1.5 text-xs font-semibold text-night">
+                    {formatTeamCount(howToData.teamCounts[division])}
+                  </p>
+                )}
                 {selectedDivisionCfg && selectedDivisionCfg.entryFeeLkr > 0 && (
                   <p className="mt-1.5 text-xs font-semibold text-azure">
                     Entry Fee: {formatLkr(selectedDivisionCfg.entryFeeLkr)} ·
