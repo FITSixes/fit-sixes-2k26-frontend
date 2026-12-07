@@ -248,7 +248,9 @@ export function TeamDetailDrawer({
                   )}
                 </div>
                 <p className="mt-2 text-sm text-slate">
-                  Fee: <strong className="text-text">{formatCurrencyLkr(team.feeAmountLkr)}</strong>{" "}
+                  {team.planTotalLkr != null ? "Plan total" : "Fee"}:{" "}
+                  <strong className="text-text">{formatCurrencyLkr(team.planTotalLkr ?? team.feeAmountLkr)}</strong>
+                  {team.registrationPlan ? ` (${team.registrationPlan})` : ""}{" "}
                   · Submitted:{" "}
                   <strong className="text-text">
                     {formatDateTime(team.submittedAt)}
@@ -319,7 +321,6 @@ export function TeamDetailDrawer({
                       <th className="px-3 py-2">Role</th>
                       <th className="px-3 py-2">Tag</th>
                       <th className="px-3 py-2">Identifier</th>
-                      <th className="px-3 py-2">Kit</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-azure/10">
@@ -349,10 +350,6 @@ export function TeamDetailDrawer({
                         </td>
                         <td className="px-3 py-2 font-mono text-xs text-text">
                           {player.identifierType}: {player.identifierNumber}
-                        </td>
-                        <td className="px-3 py-2 text-xs text-slate">
-                          {player.jerseyNumber ? `#${player.jerseyNumber}` : "—"}
-                          {player.tshirtSize ? ` · ${player.tshirtSize}` : ""}
                         </td>
                       </tr>
                     ))}

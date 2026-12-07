@@ -50,6 +50,8 @@ export interface User {
   organizationName: string;
   role: UserRole;
   emailVerifiedAt: string | null;
+  /** Platinum/Gold/Silver partner; partners register via POST /teams, not plans. */
+  isPartner?: boolean;
   isActive?: boolean;
   lastLoginAt?: string | null;
   createdAt: string;
@@ -77,7 +79,20 @@ export interface DivisionConfig {
   enabled?: boolean;
 }
 
+export interface TeamCount {
+  maxTeams: number;
+  registeredTeams: number;
+  approvedTeams: number;
+  pendingTeams: number;
+  spotsLeft: number;
+  isFull: boolean;
+}
+
+/** Keyed by division code; only divisions in the config are included. */
+export type TeamCounts = Record<string, TeamCount>;
+
 export interface EventConfig {
+  teamCounts?: TeamCounts;
   id?: string;
   editionYear: number;
   eventName?: string;
@@ -141,10 +156,13 @@ export interface MediaItem {
   isPublished?: boolean;
 }
 
+/** Winners archive divisions (backend enforces 'MENS' | 'WOMENS'). */
+export type WinnerDivisionCode = "MENS" | "WOMENS";
+
 export interface WinnerItem {
   id?: string;
   editionYear: number;
-  division: DivisionCode;
+  division: WinnerDivisionCode;
   title: string;
   team: string;
   teamName?: string;
@@ -231,7 +249,30 @@ export interface CoordinatorContact {
   imageUrl: string;
 }
 
+export type RegistrationPlanCode =
+  | "SINGLE_MENS"
+  | "SINGLE_WOMENS"
+  | "COMBO"
+  | "MENS_2"
+  | "WOMENS_2"
+  | "MENS_2_WOMENS_1"
+  | "MENS_1_WOMENS_2"
+  | "MENS_2_WOMENS_2"
+  | (string & {});
+
+export interface RegistrationPlan {
+  code: RegistrationPlanCode;
+  label: string;
+  mensTeams: number;
+  womensTeams: number;
+  teamFeeLkr: number;
+  partnerFeeLkr: number;
+  totalFeeLkr: number;
+}
+
 export interface HowToRegisterData {
+  teamCounts?: TeamCounts;
+  registrationPlans?: RegistrationPlan[];
   editionYear?: number;
   registrationOpenAt: string | null;
   registrationCloseAt: string | null;
@@ -263,8 +304,6 @@ export type PlayerRole =
 
 export type IdentifierType = "NIC" | "UNIVERSITY_ID" | "COMPANY_ID";
 
-export type TshirtSize = "XS" | "S" | "M" | "L" | "XL" | "XXL";
-
 export interface Player {
   id: string;
   teamId: string;
@@ -274,8 +313,6 @@ export interface Player {
   isSubstitute: boolean;
   identifierType: IdentifierType;
   identifierNumber: string;
-  jerseyNumber?: number | null;
-  tshirtSize?: TshirtSize | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -320,7 +357,12 @@ export interface Team {
   captainPhone: string;
   viceCaptainPhone?: string | null;
   status: TeamStatus;
+  /** For plan teams this is only this team's share, not the price to show. */
   feeAmountLkr: number;
+  registrationGroupId?: string | null;
+  registrationPlan?: RegistrationPlanCode | null;
+  /** Full amount due for the whole plan; show this as the price. */
+  planTotalLkr?: number | null;
   reviewNotes?: string | null;
   reviewedBy?: string | null;
   reviewedAt?: string | null;

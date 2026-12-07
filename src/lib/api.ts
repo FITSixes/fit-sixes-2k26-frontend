@@ -537,15 +537,8 @@ function inferYearFromTitle(title: string): number {
   return match ? Number(match[1]) : 2024;
 }
 
-function inferDivisionFromTitle(title: string): string {
-  const lower = title.toLowerCase();
-  if (lower.includes("women")) {
-    return "WOMENS";
-  }
-  if (lower.includes("men")) {
-    return "MENS";
-  }
-  return "OPEN";
+function inferDivisionFromTitle(title: string): "MENS" | "WOMENS" {
+  return title.toLowerCase().includes("women") ? "WOMENS" : "MENS";
 }
 
 function normalizeWinnerItem(
@@ -744,6 +737,18 @@ export function normalizeHowToRegisterData(
       raw.divisionsConfig,
       fallback.divisionsConfig,
     ),
+    teamCounts: raw.teamCounts ?? {},
+    registrationPlans: Array.isArray(raw.registrationPlans)
+      ? raw.registrationPlans.map((p) => ({
+          code: p.code,
+          label: p.label ?? String(p.code),
+          mensTeams: Number(p.mensTeams ?? 0),
+          womensTeams: Number(p.womensTeams ?? 0),
+          teamFeeLkr: Number(p.teamFeeLkr ?? 0),
+          partnerFeeLkr: Number(p.partnerFeeLkr ?? 0),
+          totalFeeLkr: Number(p.totalFeeLkr ?? 0),
+        }))
+      : [],
     steps: Array.isArray(raw.steps) ? raw.steps : [],
     bankDetails: raw.bankDetails ?? null,
     contactEmail: raw.contactEmail ?? null,

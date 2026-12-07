@@ -81,6 +81,33 @@ export function CmsUsersTab() {
     }
   };
 
+  const handlePartnerToggle = async (targetUser: User, isPartner: boolean) => {
+    setUpdatingId(targetUser.id);
+    setError(null);
+    setSuccess(null);
+    try {
+      await apiFetch<unknown>(
+        `/api/v1/admin/users/${targetUser.id}/partner`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ isPartner }),
+        },
+      );
+      setUsers((prev) =>
+        prev.map((item) =>
+          item.id === targetUser.id ? { ...item, isPartner } : item,
+        ),
+      );
+      setSuccess(
+        `${targetUser.fullName} ${isPartner ? "is now" : "is no longer"} a partner account.`,
+      );
+    } catch (err) {
+      setError(getErrorMessage(err, "Failed to update partner status."));
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
   const filteredUsers = users.filter((u) => {
     if (roleFilter && u.role !== roleFilter) return false;
     if (!search.trim()) return true;
@@ -140,6 +167,7 @@ export function CmsUsersTab() {
                 <tr>
                   <th className="px-4 py-3">User</th>
                   <th className="px-4 py-3">Organization</th>
+                  <th className="px-4 py-3">Partner</th>
                   <th className="px-4 py-3">Verified</th>
                   <th className="px-4 py-3">Created</th>
                   <th className="px-4 py-3">Role</th>
@@ -162,6 +190,23 @@ export function CmsUsersTab() {
                       <p className="text-xs text-slate">
                         {u.organizationType}
                       </p>
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      {u.organizationType === "INDUSTRY" ? (
+                        <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-text">
+                          <input
+                            type="checkbox"
+                            disabled={updatingId === u.id}
+                            checked={Boolean(u.isPartner)}
+                            onChange={(e) =>
+                              void handlePartnerToggle(u, e.target.checked)
+                            }
+                          />
+                          Partner
+                        </label>
+                      ) : (
+                        <span className="text-slate">—</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-xs">
                       {u.emailVerifiedAt ? (

@@ -182,6 +182,7 @@ export function CmsAnnouncementsTab() {
             <input
               id="ann-title"
               type="text"
+              maxLength={140}
               required
               placeholder="e.g. Squad lock deadline extended"
               value={form.title}

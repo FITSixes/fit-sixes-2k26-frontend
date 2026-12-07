@@ -579,7 +579,28 @@ function DashboardContent() {
 
         {!loading &&
           !loadError &&
-          teams.map((team) => {
+          teams.map((team, teamIdx) => {
+            const currentPlan = howToData?.registrationPlans?.find(
+              (p) => p.code === team.registrationPlan,
+            );
+            const canUpgrade =
+              Boolean(currentPlan) &&
+              team.status !== "WITHDRAWN" &&
+              team.status !== "REJECTED" &&
+              // One upgrade link per plan: show it on the group's first card.
+              teams.findIndex(
+                (t) => t.registrationGroupId === team.registrationGroupId,
+              ) === teamIdx &&
+              Boolean(
+                howToData?.registrationPlans?.some(
+                  (p) =>
+                    currentPlan &&
+                    p.mensTeams >= currentPlan.mensTeams &&
+                    p.womensTeams >= currentPlan.womensTeams &&
+                    p.mensTeams + p.womensTeams >
+                      currentPlan.mensTeams + currentPlan.womensTeams,
+                ),
+              );
             const slips = getTeamSlips(team);
             const players = team.players ?? [];
             const squadUnlocked = isSquadEditable(
@@ -621,15 +642,29 @@ function DashboardContent() {
                         team.division,
                         howToData?.divisionsConfig,
                       )}{" "}
-                      · {team.organizationName} · Entry Fee:{" "}
+                      · {team.organizationName} ·{" "}
+                      {team.planTotalLkr != null ? "Plan Total" : "Entry Fee"}:{" "}
                       <strong className="text-night">
-                        {formatLkr(team.feeAmountLkr)}
+                        {formatLkr(team.planTotalLkr ?? team.feeAmountLkr)}
                       </strong>
+                      {team.registrationPlan && (
+                        <span className="ml-2 rounded-md bg-pale px-2 py-0.5 font-mono text-[11px] font-bold text-azure">
+                          {team.registrationPlan}
+                        </span>
+                      )}
                     </p>
                   </div>
 
                   {/* Action Buttons */}
                   <div className="flex flex-wrap items-center gap-2">
+                    {canUpgrade && (
+                      <Link
+                        href={`/register?upgradeFrom=${encodeURIComponent(team.id)}`}
+                        className="rounded-lg border border-azure/25 bg-white px-4 py-2 text-xs font-bold text-azure hover:bg-pale"
+                      >
+                        Upgrade Plan
+                      </Link>
+                    )}
                     {team.status === "DRAFT" && (
                       <Link
                         href={`/register?teamId=${encodeURIComponent(team.id)}`}
@@ -802,7 +837,9 @@ function DashboardContent() {
                     </h4>
                     <PaymentSlipUploadForm
                       teamId={team.id}
-                      defaultAmountLkr={team.feeAmountLkr}
+                      defaultAmountLkr={
+                        team.planTotalLkr ?? team.feeAmountLkr
+                      }
                       submitLabel="Upload Payment Slip"
                       onUploaded={(slip) => {
                         updateTeamInState(team.id, (prev) => ({

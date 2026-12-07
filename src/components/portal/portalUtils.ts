@@ -5,8 +5,8 @@ import type {
   IdentifierType,
   PaymentMethod,
   PlayerRole,
+  TeamCount,
   TeamStatus,
-  TshirtSize,
 } from "@/lib/types";
 
 export const MAX_PAYMENT_SLIP_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -50,20 +50,19 @@ export const PAYMENT_METHOD_OPTIONS: {
   { value: "CASH_DEPOSIT", label: "Cash Deposit" },
 ];
 
-export const TSHIRT_SIZE_OPTIONS: TshirtSize[] = [
-  "XS",
-  "S",
-  "M",
-  "L",
-  "XL",
-  "XXL",
-];
-
 export function formatLkr(amount: number | null | undefined): string {
   if (amount === null || amount === undefined || Number.isNaN(amount)) {
     return "LKR 0";
   }
   return `LKR ${new Intl.NumberFormat("en-LK").format(amount)}`;
+}
+
+export function formatTeamCount(count: TeamCount | undefined): string {
+  if (!count) return "";
+  const spots = count.isFull
+    ? "Full"
+    : `${count.spotsLeft} spot${count.spotsLeft === 1 ? "" : "s"} left`;
+  return `${count.registeredTeams} of ${count.maxTeams} teams registered · ${spots}`;
 }
 
 export function formatDateTime(
@@ -129,8 +128,6 @@ export interface SquadDraftInput {
   isSubstitute: boolean;
   identifierType: IdentifierType;
   identifierNumber: string;
-  jerseyNumber?: string | number | null;
-  tshirtSize?: TshirtSize | "" | null;
 }
 
 export function validateSquadDraft(
@@ -186,19 +183,6 @@ export function validateSquadDraft(
     } else {
       seenIds.set(idNorm, rowNum);
     }
-
-    if (
-      player.jerseyNumber !== undefined &&
-      player.jerseyNumber !== null &&
-      String(player.jerseyNumber).trim() !== ""
-    ) {
-      const jersey = Number(player.jerseyNumber);
-      if (!Number.isInteger(jersey) || jersey < 0 || jersey > 999) {
-        errors.push(
-          `Player #${rowNum}: Jersey number must be a whole number between 0 and 999.`,
-        );
-      }
-    }
   });
 
   return { errors, total, playing, substitutes, captains };
@@ -242,7 +226,7 @@ export function mapPortalApiError(
         return {
           code: error.code,
           message:
-            "Your email address is not verified yet. Please check your inbox and spam folder for the verification link (or resend it) before submitting your registration.",
+            "Your email address is not verified yet. Please check your inbox and spam folder for the verification link (or resend it) before continuing with your registration.",
           details,
         };
       case "DUPLICATE_TEAM_NAME":
@@ -257,6 +241,74 @@ export function mapPortalApiError(
           code: error.code,
           message:
             "One or more player ID numbers are already registered in another active team within this division.",
+          details,
+        };
+      case "COMPANY_ALREADY_REGISTERED":
+        return {
+          code: error.code,
+          message:
+            "A colleague from your company has already registered. Please contact them or the organizing committee.",
+          details,
+        };
+      case "COMPANY_ACCOUNT_REQUIRED":
+        return {
+          code: error.code,
+          message: "Registration plans are only available to company accounts.",
+          details,
+        };
+      case "PARTNER_ACCOUNT":
+        return {
+          code: error.code,
+          message:
+            "Partner accounts register teams individually, not through a plan.",
+          details,
+        };
+      case "PLAN_REQUIRED":
+        return {
+          code: error.code,
+          message: "Company accounts must register through a plan.",
+          details,
+        };
+      case "DIVISION_NOT_ALLOWED":
+        return {
+          code: error.code,
+          message:
+            "Company accounts can only register Men's and Women's Industry teams.",
+          details,
+        };
+      case "MAX_DRAFTS_REACHED":
+        return {
+          code: error.code,
+          message:
+            "You can have at most 5 draft teams at a time. Submit or withdraw some drafts first.",
+          details,
+        };
+      case "DIVISION_DISABLED":
+        return {
+          code: error.code,
+          message: "This division is not currently accepting registrations.",
+          details,
+        };
+      case "VALIDATION_ERROR":
+        if (error.details?.some((d) => d.issue === "PLAN_TEAMS_MISMATCH")) {
+          return {
+            code: error.code,
+            message:
+              "The number of men's and women's teams does not match the selected plan.",
+            details,
+          };
+        }
+        if (error.details?.some((d) => d.issue === "PLAN_PAYMENT_INCOMPLETE")) {
+          return {
+            code: error.code,
+            message:
+              "Your payment slips don't yet cover the full plan price. Upload a slip for the full amount due before submitting.",
+            details,
+          };
+        }
+        return {
+          code: error.code,
+          message: error.message || fallback,
           details,
         };
       case "DIVISION_FULL":
