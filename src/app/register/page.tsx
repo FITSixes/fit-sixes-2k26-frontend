@@ -873,7 +873,7 @@ function RegistrationWizardContent() {
             <p className="mt-1 text-sm text-slate">
               {isUpgrade
                 ? "Choose a larger plan and enter details for the new teams only. You pay just the difference."
-                : "Pick one plan, enter details for every team in it, and pay once. The Bronze Partnership fee is included in the plan total."}
+                : "Pick one plan, enter details for every team in it, and pay once."}
             </p>
           </div>
 

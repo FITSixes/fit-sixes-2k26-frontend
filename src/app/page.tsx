@@ -29,7 +29,10 @@ export default async function Home() {
           partners={partners}
           partnerSectionLabel={eventConfig.partnerSectionLabel}
         />
-        <Cta />
+        <Cta
+          teamCounts={eventConfig.teamCounts}
+          divisions={eventConfig.divisionsConfig}
+        />
       </main>
       <Footer eventConfig={eventConfig} />
     </>
