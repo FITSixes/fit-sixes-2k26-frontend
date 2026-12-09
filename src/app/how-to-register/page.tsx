@@ -8,6 +8,7 @@ import { MarkdownGuide } from "@/components/portal/MarkdownGuide";
 import { PortalPublicHeader } from "@/components/portal/PortalHeader";
 import {
   formatDateTime,
+  formatFreeTeams,
   formatLkr,
   formatTeamCount,
   getDivisionLabel,
@@ -268,6 +269,18 @@ export default async function HowToRegisterPage() {
                     <tr key={plan.code} className="hover:bg-pale/30">
                       <td className="px-5 py-4 font-bold text-night">
                         {plan.label}
+                        {plan.includesBronzePartnership && (
+                          <span className="mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-900">
+                              Bronze Partnership included
+                            </span>
+                            {plan.freeTeams ? (
+                              <span className="text-azure">
+                                {formatFreeTeams(plan.freeTeams)}
+                              </span>
+                            ) : null}
+                          </span>
+                        )}
                       </td>
                       <td className="px-5 py-4 text-text">{plan.mensTeams}</td>
                       <td className="px-5 py-4 text-text">

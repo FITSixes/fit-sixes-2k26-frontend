@@ -5,6 +5,7 @@ import type {
   IdentifierType,
   PaymentMethod,
   PlayerRole,
+  RegistrationPlan,
   TeamCount,
   TeamStatus,
 } from "@/lib/types";
@@ -66,6 +67,29 @@ export function formatTeamCount(
     ? "Full"
     : `${count.spotsLeft} spot${count.spotsLeft === 1 ? "" : "s"} left`;
   return `${count.registeredTeams} of ${count.maxTeams} ${compact ? "" : "teams "}registered · ${spots}`;
+}
+
+export function formatFreeTeams(freeTeams: number | undefined): string {
+  if (!freeTeams || freeTeams <= 0) return "";
+  return `${freeTeams} team${freeTeams === 1 ? "" : "s"} free`;
+}
+
+/**
+ * Plans an upgrade may move to. A plan that includes the Bronze Partnership
+ * can only be upgraded to another Bronze plan (else BRONZE_PLAN_REQUIRED).
+ */
+export function filterUpgradePlans(
+  plans: RegistrationPlan[],
+  current: RegistrationPlan | undefined,
+  held: { mens: number; womens: number },
+): RegistrationPlan[] {
+  return plans.filter(
+    (p) =>
+      p.mensTeams >= held.mens &&
+      p.womensTeams >= held.womens &&
+      p.mensTeams + p.womensTeams > held.mens + held.womens &&
+      (!current?.includesBronzePartnership || p.includesBronzePartnership),
+  );
 }
 
 export function formatDateTime(
@@ -264,6 +288,13 @@ export function mapPortalApiError(
           code: error.code,
           message:
             "Partner accounts register teams individually, not through a plan.",
+          details,
+        };
+      case "BRONZE_PLAN_REQUIRED":
+        return {
+          code: error.code,
+          message:
+            "Your current plan includes the Bronze Partnership, so you can only upgrade to another Bronze plan.",
           details,
         };
       case "PLAN_REQUIRED":
