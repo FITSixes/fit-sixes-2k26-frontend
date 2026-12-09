@@ -747,6 +747,8 @@ export function normalizeHowToRegisterData(
           teamFeeLkr: Number(p.teamFeeLkr ?? 0),
           partnerFeeLkr: Number(p.partnerFeeLkr ?? 0),
           totalFeeLkr: Number(p.totalFeeLkr ?? 0),
+          includesBronzePartnership: Boolean(p.includesBronzePartnership),
+          freeTeams: Number(p.freeTeams ?? 0),
         }))
       : [],
     steps: Array.isArray(raw.steps) ? raw.steps : [],

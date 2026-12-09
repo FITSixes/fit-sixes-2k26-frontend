@@ -23,6 +23,7 @@ import {
   TeamStatusBadge,
 } from "@/components/portal/StatusBadge";
 import {
+  filterUpgradePlans,
   formatDateTime,
   formatLkr,
   getDivisionLabel,
@@ -591,16 +592,10 @@ function DashboardContent() {
               teams.findIndex(
                 (t) => t.registrationGroupId === team.registrationGroupId,
               ) === teamIdx &&
-              Boolean(
-                howToData?.registrationPlans?.some(
-                  (p) =>
-                    currentPlan &&
-                    p.mensTeams >= currentPlan.mensTeams &&
-                    p.womensTeams >= currentPlan.womensTeams &&
-                    p.mensTeams + p.womensTeams >
-                      currentPlan.mensTeams + currentPlan.womensTeams,
-                ),
-              );
+              filterUpgradePlans(howToData?.registrationPlans ?? [], currentPlan, {
+                mens: currentPlan?.mensTeams ?? 0,
+                womens: currentPlan?.womensTeams ?? 0,
+              }).length > 0;
             const slips = getTeamSlips(team);
             const players = team.players ?? [];
             const squadUnlocked = isSquadEditable(

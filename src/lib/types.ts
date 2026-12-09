@@ -268,6 +268,10 @@ export interface RegistrationPlan {
   teamFeeLkr: number;
   partnerFeeLkr: number;
   totalFeeLkr: number;
+  /** True for the *_BRONZE plans, which include the Bronze Partnership. */
+  includesBronzePartnership?: boolean;
+  /** How many of the plan's teams are free. */
+  freeTeams?: number;
 }
 
 export interface HowToRegisterData {

@@ -25,7 +25,9 @@ import {
 } from "@/components/portal/StatusBadge";
 import {
   DIVISION_LABELS,
+  filterUpgradePlans,
   formatDateTime,
+  formatFreeTeams,
   formatLkr,
   formatTeamCount,
   getDivisionConfig,
@@ -348,12 +350,8 @@ function RegistrationWizardContent() {
     const womens = upgradeBase.filter(
       (t) => t.division === "WOMENS_INDUSTRY",
     ).length;
-    return plans.filter(
-      (p) =>
-        p.mensTeams >= mens &&
-        p.womensTeams >= womens &&
-        p.mensTeams + p.womensTeams > mens + womens,
-    );
+    const current = plans.find((p) => p.code === upgradeBase[0]?.registrationPlan);
+    return filterUpgradePlans(plans, current, { mens, womens });
   }, [plans, upgradeBase]);
 
   function applyTeamUpdate(id: string, updater: (t: Team) => Team) {
@@ -931,7 +929,19 @@ function RegistrationWizardContent() {
                   <option value="" disabled>
                     Select a plan…
                   </option>
-                  {planOptions.map((p) => {
+                  {[false, true].map((bronze) => {
+                    const group = planOptions.filter(
+                      (p) => Boolean(p.includesBronzePartnership) === bronze,
+                    );
+                    if (group.length === 0) return null;
+                    return (
+                      <optgroup
+                        key={String(bronze)}
+                        label={
+                          bronze ? "Bronze Partnership plans" : "Standard plans"
+                        }
+                      >
+                        {group.map((p) => {
                     const needed = neededTeamCounts(p, upgradeBase);
                     const full =
                       (needed.mens > 0 &&
@@ -941,8 +951,14 @@ function RegistrationWizardContent() {
                     return (
                       <option key={p.code} value={p.code}>
                         {p.label} — {formatLkr(p.totalFeeLkr)}
+                        {p.includesBronzePartnership && p.freeTeams
+                          ? ` · ${formatFreeTeams(p.freeTeams)}`
+                          : ""}
                         {full ? " (Full)" : ""}
                       </option>
+                    );
+                        })}
+                      </optgroup>
                     );
                   })}
                 </select>
@@ -966,6 +982,12 @@ function RegistrationWizardContent() {
                     {formatLkr(selectedPlan.totalFeeLkr)}
                     {isUpgrade &&
                       ` · New teams: ${planForms.length}`}
+                    {selectedPlan.includesBronzePartnership &&
+                      ` · Bronze Partnership included${
+                        selectedPlan.freeTeams
+                          ? ` · ${formatFreeTeams(selectedPlan.freeTeams)}`
+                          : ""
+                      }`}
                   </p>
                 )}
               </div>
