@@ -4,8 +4,16 @@ import { useRef } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth";
 import { useNearViewport } from "@/lib/hooks";
+import type { DivisionConfig, TeamCounts } from "@/lib/types";
+import { formatTeamCount, getDivisionLabel } from "@/components/portal/portalUtils";
 
-export default function Cta() {
+export default function Cta({
+  teamCounts,
+  divisions,
+}: {
+  teamCounts?: TeamCounts;
+  divisions?: DivisionConfig[];
+}) {
   const ref = useRef<HTMLElement>(null);
   const { user } = useAuth();
   // Fetch the background photo shortly before the section scrolls into view.
@@ -27,6 +35,16 @@ export default function Cta() {
     >
       <div className="wrap">
         <h2 className="big text-[clamp(4.2rem,13vw,13rem)]">Bring your squad</h2>
+        {teamCounts && Object.keys(teamCounts).length > 0 && (
+          <ul className="mx-auto mt-4 max-w-xl space-y-1 text-base font-semibold">
+            {Object.entries(teamCounts).map(([code, count]) => (
+              <li key={code}>
+                {getDivisionLabel(code, divisions)}:{" "}
+                {formatTeamCount(count, true)}
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="mt-[22px] flex flex-wrap items-center justify-center gap-4">
           <Link
             href="/register"

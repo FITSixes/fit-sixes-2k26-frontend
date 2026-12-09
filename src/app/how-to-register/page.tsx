@@ -247,7 +247,7 @@ export default async function HowToRegisterPage() {
               </h2>
               <p className="mt-1 text-sm text-slate">
                 Companies pick one plan, register all its teams together, and
-                pay once. The Bronze Partnership fee is included in the total.
+                pay once.
               </p>
             </div>
             <div className="overflow-x-auto rounded-2xl border border-azure/15 bg-white shadow-xs">
@@ -258,6 +258,9 @@ export default async function HowToRegisterPage() {
                     <th className="px-5 py-3.5">Men&apos;s Teams</th>
                     <th className="px-5 py-3.5">Women&apos;s Teams</th>
                     <th className="px-5 py-3.5">Total</th>
+                    {data.teamCounts && (
+                      <th className="px-5 py-3.5">Team Spots</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-azure/10">
@@ -273,6 +276,29 @@ export default async function HowToRegisterPage() {
                       <td className="px-5 py-4 font-bold text-azure">
                         {formatLkr(plan.totalFeeLkr)}
                       </td>
+                      {data.teamCounts && (
+                        <td className="px-5 py-4 text-xs text-text">
+                          {[
+                            plan.mensTeams > 0 && ["Men's", "MENS_INDUSTRY"],
+                            plan.womensTeams > 0 && [
+                              "Women's",
+                              "WOMENS_INDUSTRY",
+                            ],
+                          ].map((entry) => {
+                            if (!entry) return null;
+                            const [label, code] = entry as [string, string];
+                            const text = formatTeamCount(
+                              data.teamCounts?.[code],
+                              true,
+                            );
+                            return text ? (
+                              <p key={code}>
+                                <strong>{label}:</strong> {text}
+                              </p>
+                            ) : null;
+                          })}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
