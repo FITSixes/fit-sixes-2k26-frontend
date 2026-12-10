@@ -580,22 +580,30 @@ function DashboardContent() {
 
         {!loading &&
           !loadError &&
-          teams.map((team, teamIdx) => {
+          teams.map((team) => {
             const currentPlan = howToData?.registrationPlans?.find(
               (p) => p.code === team.registrationPlan,
             );
+            const groupTeams = team.registrationGroupId
+              ? teams.filter(
+                  (t) =>
+                    t.registrationGroupId === team.registrationGroupId &&
+                    t.status !== "WITHDRAWN" &&
+                    t.status !== "REJECTED",
+                )
+              : [];
+            // One set of plan links per plan: show them on the group's first active card.
+            const isPlanLead =
+              Boolean(currentPlan) && groupTeams[0]?.id === team.id;
             const canUpgrade =
-              Boolean(currentPlan) &&
-              team.status !== "WITHDRAWN" &&
-              team.status !== "REJECTED" &&
-              // One upgrade link per plan: show it on the group's first card.
-              teams.findIndex(
-                (t) => t.registrationGroupId === team.registrationGroupId,
-              ) === teamIdx &&
+              isPlanLead &&
               filterUpgradePlans(howToData?.registrationPlans ?? [], currentPlan, {
                 mens: currentPlan?.mensTeams ?? 0,
                 womens: currentPlan?.womensTeams ?? 0,
               }).length > 0;
+            // Any plan, until a team of the registration is approved.
+            const canChangePlan =
+              isPlanLead && !groupTeams.some((t) => t.status === "APPROVED");
             const slips = getTeamSlips(team);
             const players = team.players ?? [];
             const squadUnlocked = isSquadEditable(
@@ -658,6 +666,14 @@ function DashboardContent() {
                         className="rounded-lg border border-azure/25 bg-white px-4 py-2 text-xs font-bold text-azure hover:bg-pale"
                       >
                         Upgrade Plan
+                      </Link>
+                    )}
+                    {canChangePlan && (
+                      <Link
+                        href={`/register?changeFrom=${encodeURIComponent(team.id)}`}
+                        className="rounded-lg border border-azure/25 bg-white px-4 py-2 text-xs font-bold text-azure hover:bg-pale"
+                      >
+                        Change Plan
                       </Link>
                     )}
                     {team.status === "DRAFT" && (
