@@ -297,6 +297,20 @@ export function mapPortalApiError(
             "Your current plan includes the Bronze Partnership, so you can only upgrade to another Bronze plan.",
           details,
         };
+      case "PLAN_CHANGE_LOCKED":
+        return {
+          code: error.code,
+          message:
+            "A team in your registration is already approved, so the plan can no longer be changed. Please contact the organizing committee.",
+          details,
+        };
+      case "NO_REGISTRATION":
+        return {
+          code: error.code,
+          message:
+            "You have no active registration to change. Register on a plan instead.",
+          details,
+        };
       case "PLAN_REQUIRED":
         return {
           code: error.code,

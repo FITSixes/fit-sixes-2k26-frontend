@@ -136,6 +136,7 @@ function RegistrationWizardContent() {
   const searchParams = useSearchParams();
   const resumeTeamId = searchParams.get("teamId")?.trim() || null;
   const upgradeFromId = searchParams.get("upgradeFrom")?.trim() || null;
+  const changeFromId = searchParams.get("changeFrom")?.trim() || null;
   const dueParam = Number(searchParams.get("due"));
   const amountDueLkr =
     Number.isFinite(dueParam) && dueParam > 0 ? dueParam : null;
@@ -162,8 +163,15 @@ function RegistrationWizardContent() {
   const [planCode, setPlanCode] = useState<string>("");
   const [planForms, setPlanForms] = useState<PlanTeamForm[]>([]);
   const [submittedPlanTeams, setSubmittedPlanTeams] = useState<Team[]>([]);
-  // Teams of the plan being upgraded (company upgrade flow).
+  // Teams of the plan being upgraded or changed (company upgrade flow).
   const [upgradeBase, setUpgradeBase] = useState<Team[]>([]);
+  // Plan change: current teams that stay; the rest are withdrawn.
+  const [keepIds, setKeepIds] = useState<string[]>([]);
+  const [planChangeResult, setPlanChangeResult] = useState<{
+    plan: string;
+    creditLkr: number;
+    draftTeamId: string | null;
+  } | null>(null);
 
   // Slip preview modal
   const [previewSlip, setPreviewSlip] = useState<PaymentSlip | null>(null);
@@ -236,24 +244,33 @@ function RegistrationWizardContent() {
           setViceCaptainPhone(existingTeam.viceCaptainPhone ?? "");
           setStep(
             existingTeam.registrationGroupId
-              ? inferInitialPlanStep(existingTeam, planTeamsForStep)
+              ? // With money still due, open the payment step rather than review.
+                amountDueLkr &&
+                inferInitialPlanStep(existingTeam, planTeamsForStep) === 4
+                ? 3
+                : inferInitialPlanStep(existingTeam, planTeamsForStep)
               : inferInitialStep(existingTeam),
           );
         } else if (user) {
-          if (upgradeFromId) {
+          const baseFromId = upgradeFromId ?? changeFromId;
+          if (baseFromId) {
             const mine = await apiFetch<Team[] | { teams?: Team[] }>(
               "/api/v1/teams/my",
               { method: "GET" },
             );
             const list = Array.isArray(mine) ? mine : (mine.teams ?? []);
-            const src = list.find((t) => t.id === upgradeFromId);
+            const src = list.find((t) => t.id === baseFromId);
             const base = src?.registrationGroupId
               ? list.filter(
-                  (t) => t.registrationGroupId === src.registrationGroupId,
+                  (t) =>
+                    t.registrationGroupId === src.registrationGroupId &&
+                    t.status !== "WITHDRAWN" &&
+                    t.status !== "REJECTED",
                 )
               : [];
             if (!active) return;
             setUpgradeBase(base);
+            setKeepIds(base.map((t) => t.id));
             if (base[0]) setOrganizationName(base[0].organizationName);
           }
           setOrganizationName((prev) => prev || user.organizationName || "");
@@ -279,7 +296,7 @@ function RegistrationWizardContent() {
     return () => {
       active = false;
     };
-  }, [resumeTeamId, upgradeFromId, user]);
+  }, [resumeTeamId, upgradeFromId, changeFromId, amountDueLkr, user]);
 
   const divisionOptions = useMemo(() => {
     if (howToData?.divisionsConfig && howToData.divisionsConfig.length > 0) {
@@ -316,7 +333,13 @@ function RegistrationWizardContent() {
     user?.organizationType === "INDUSTRY" &&
     !user.isPartner &&
     plans.length > 0;
-  const isUpgrade = isPlanCreate && upgradeBase.length > 0;
+  const isChange =
+    isPlanCreate && changeFromId !== null && upgradeBase.length > 0;
+  const isUpgrade = isPlanCreate && !isChange && upgradeBase.length > 0;
+  // Teams the chosen plan builds on: all current teams, or on a change the kept ones.
+  const planBase = isChange
+    ? upgradeBase.filter((t) => keepIds.includes(t.id))
+    : upgradeBase;
   const emailUnverified = !user?.emailVerifiedAt;
   const selectedPlan = plans.find((p) => p.code === planCode);
   const planTotal = team?.planTotalLkr ?? selectedPlan?.totalFeeLkr ?? 0;
@@ -344,36 +367,69 @@ function RegistrationWizardContent() {
   const shownSlips = isPlanTeam ? planSlips : slips;
 
   // Plans offered: on an upgrade, only larger plans that keep every current team.
+  // A plan change may move to any plan.
   const planOptions = useMemo(() => {
-    if (upgradeBase.length === 0) return plans;
+    if (upgradeBase.length === 0 || changeFromId) return plans;
     const mens = upgradeBase.filter((t) => t.division === "MENS_INDUSTRY").length;
     const womens = upgradeBase.filter(
       (t) => t.division === "WOMENS_INDUSTRY",
     ).length;
     const current = plans.find((p) => p.code === upgradeBase[0]?.registrationPlan);
     return filterUpgradePlans(plans, current, { mens, womens });
-  }, [plans, upgradeBase]);
+  }, [plans, upgradeBase, changeFromId]);
 
   function applyTeamUpdate(id: string, updater: (t: Team) => Team) {
     setPlanTeams((prev) => prev.map((t) => (t.id === id ? updater(t) : t)));
     setTeam((prev) => (prev && prev.id === id ? updater(prev) : prev));
   }
 
+  function rebuildPlanForms(plan: RegistrationPlan | undefined, base: Team[]) {
+    setPlanForms((prev) =>
+      buildPlanTeamForms(neededTeamCounts(plan, base), prev, {
+        captainName: user?.fullName ?? "",
+        captainEmail: user?.email ?? "",
+        captainPhone: user?.phone ?? "",
+      }),
+    );
+  }
+
   function handlePlanChange(code: string) {
     setPlanCode(code);
-    setPlanForms((prev) =>
-      buildPlanTeamForms(
-        neededTeamCounts(
-          plans.find((p) => p.code === code),
-          upgradeBase,
-        ),
-        prev,
-        {
-          captainName: user?.fullName ?? "",
-          captainEmail: user?.email ?? "",
-          captainPhone: user?.phone ?? "",
-        },
-      ),
+    const plan = plans.find((p) => p.code === code);
+    if (!isChange) {
+      rebuildPlanForms(plan, upgradeBase);
+      return;
+    }
+    // Keep as many current teams as the new plan has room for, in order.
+    const room = { mens: plan?.mensTeams ?? 0, womens: plan?.womensTeams ?? 0 };
+    const kept = upgradeBase.filter((t) => {
+      const key = t.division === "MENS_INDUSTRY" ? "mens" : "womens";
+      if (room[key] === 0) return false;
+      room[key] -= 1;
+      return true;
+    });
+    setKeepIds(kept.map((t) => t.id));
+    rebuildPlanForms(plan, kept);
+  }
+
+  function canKeepTeam(t: Team): boolean {
+    if (keepIds.includes(t.id)) return true;
+    if (!selectedPlan) return false;
+    const limit =
+      t.division === "MENS_INDUSTRY"
+        ? selectedPlan.mensTeams
+        : selectedPlan.womensTeams;
+    return planBase.filter((k) => k.division === t.division).length < limit;
+  }
+
+  function toggleKeepTeam(t: Team) {
+    const next = keepIds.includes(t.id)
+      ? keepIds.filter((id) => id !== t.id)
+      : [...keepIds, t.id];
+    setKeepIds(next);
+    rebuildPlanForms(
+      selectedPlan,
+      upgradeBase.filter((b) => next.includes(b.id)),
     );
   }
 
@@ -402,13 +458,18 @@ function RegistrationWizardContent() {
     }));
     if (
       !org ||
-      teams.length === 0 ||
+      (teams.length === 0 && !isChange) ||
       teams.some(
         (t) =>
           !t.teamName || !t.captainName || !t.captainEmail || !t.captainPhone,
       )
     ) {
       setStep1Error("Please complete all required fields for every team.");
+      return;
+    }
+
+    if (isChange) {
+      await submitPlanChange(teams);
       return;
     }
 
@@ -439,6 +500,83 @@ function RegistrationWizardContent() {
     } catch (err) {
       setStep1Error(
         mapPortalApiError(err, "Unable to create your registration plan.")
+          .message,
+      );
+    } finally {
+      setSavingStep1(false);
+    }
+  }
+
+  async function submitPlanChange(
+    teams: {
+      division: PlanTeamForm["division"];
+      teamName: string;
+      captainName: string;
+      captainEmail: string;
+      captainPhone: string;
+      viceCaptainPhone: string | null;
+    }[],
+  ) {
+    if (!selectedPlan) return;
+    const dropped = upgradeBase.filter((t) => !keepIds.includes(t.id));
+    const currentTotal = upgradeBase[0]?.planTotalLkr ?? 0;
+    // More to pay with no new team to pay on: submitted teams go back to draft.
+    const reopensSubmitted =
+      teams.length === 0 &&
+      selectedPlan.totalFeeLkr > currentTotal &&
+      planBase.some(
+        (t) => t.status === "PENDING_VERIFICATION" || t.status === "WAITLISTED",
+      );
+    const warnings = [
+      dropped.length > 0
+        ? `These teams will be withdrawn: ${dropped
+            .map((t) => t.teamName)
+            .join(", ")}. Payments you have made still count toward the new plan.`
+        : "",
+      reopensSubmitted
+        ? "Your submitted teams will go back to draft so you can pay the difference and submit them again. If a division is full by then, they may be waitlisted."
+        : "",
+    ].filter(Boolean);
+    if (
+      warnings.length > 0 &&
+      !window.confirm(`${warnings.join("\n\n")}\n\nContinue?`)
+    ) {
+      return;
+    }
+
+    setSavingStep1(true);
+    try {
+      const result = await apiFetch<{
+        plan: string;
+        amountDueLkr: number;
+        creditLkr: number;
+        teams: Team[];
+      }>("/api/v1/teams/plans/change", {
+        method: "POST",
+        body: JSON.stringify({
+          plan: selectedPlan.code,
+          keepTeamIds: keepIds,
+          teams,
+        }),
+      });
+      const draft = result.teams.find(
+        (t) => t.status === "DRAFT" || t.status === "CHANGES_REQUESTED",
+      );
+      if (result.amountDueLkr > 0 && draft) {
+        // The wizard reload (keyed on teamId) loads the whole plan.
+        router.replace(
+          `/register?teamId=${encodeURIComponent(draft.id)}&due=${result.amountDueLkr}`,
+        );
+        return;
+      }
+      setPlanChangeResult({
+        plan: selectedPlan.label,
+        creditLkr: result.creditLkr,
+        draftTeamId: draft?.id ?? null,
+      });
+    } catch (err) {
+      setStep1Error(
+        mapPortalApiError(err, "Unable to change your registration plan.")
           .message,
       );
     } finally {
@@ -864,14 +1002,18 @@ function RegistrationWizardContent() {
         <section className="rounded-2xl border border-azure/15 bg-white p-6 shadow-xs sm:p-8">
           <div className="mb-6 border-b border-azure/10 pb-4">
             <h2 className="big text-3xl text-night">
-              {isUpgrade
-                ? "Step 1: Upgrade Your Plan"
-                : "Step 1: Choose Plan & Create Teams"}
+              {isChange
+                ? "Step 1: Change Your Plan"
+                : isUpgrade
+                  ? "Step 1: Upgrade Your Plan"
+                  : "Step 1: Choose Plan & Create Teams"}
             </h2>
             <p className="mt-1 text-sm text-slate">
-              {isUpgrade
-                ? "Choose a larger plan and enter details for the new teams only. You pay just the difference."
-                : "Pick one plan, enter details for every team in it, and pay once."}
+              {isChange
+                ? "Choose any plan, pick which current teams to keep, and enter details for any new teams. Payments you have made count toward the new plan, so you pay only the difference."
+                : isUpgrade
+                  ? "Choose a larger plan and enter details for the new teams only. You pay just the difference."
+                  : "Pick one plan, enter details for every team in it, and pay once."}
             </p>
           </div>
 
@@ -914,6 +1056,37 @@ function RegistrationWizardContent() {
             </div>
           )}
 
+          {planChangeResult ? (
+            <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-950">
+              <p className="font-bold">
+                Your registration is now on: {planChangeResult.plan}
+              </p>
+              <p>Nothing more is due for the new plan.</p>
+              {planChangeResult.creditLkr > 0 && (
+                <p>
+                  You have paid {formatLkr(planChangeResult.creditLkr)} more
+                  than the new plan costs. Please contact the organizing
+                  committee about this amount.
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2 pt-1">
+                {planChangeResult.draftTeamId && (
+                  <Link
+                    href={`/register?teamId=${encodeURIComponent(planChangeResult.draftTeamId)}`}
+                    className="rounded-lg bg-azure px-4 py-2 text-xs font-bold text-white hover:bg-ocean"
+                  >
+                    Continue Registration
+                  </Link>
+                )}
+                <Link
+                  href="/dashboard"
+                  className="rounded-lg border border-azure/25 bg-white px-4 py-2 text-xs font-bold text-azure hover:bg-pale"
+                >
+                  Back to Dashboard
+                </Link>
+              </div>
+            </div>
+          ) : (
           <form onSubmit={handlePlanSubmit} className="space-y-6">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
@@ -980,7 +1153,7 @@ function RegistrationWizardContent() {
                     {selectedPlan.mensTeams} men&apos;s +{" "}
                     {selectedPlan.womensTeams} women&apos;s team(s) · Total{" "}
                     {formatLkr(selectedPlan.totalFeeLkr)}
-                    {isUpgrade &&
+                    {(isUpgrade || isChange) &&
                       ` · New teams: ${planForms.length}`}
                     {selectedPlan.includesBronzePartnership &&
                       ` · Bronze Partnership included${
@@ -999,13 +1172,52 @@ function RegistrationWizardContent() {
                   type="text"
                   required
                   value={organizationName}
-                  readOnly={isUpgrade}
+                  readOnly={isUpgrade || isChange}
                   onChange={(e) => setOrganizationName(e.target.value)}
                   placeholder="e.g. Acme Tech"
                   className={inputClass}
                 />
               </div>
             </div>
+
+            {isChange && selectedPlan && (
+              <fieldset className="rounded-xl border border-azure/15 bg-pale/30 p-4">
+                <legend className="px-2 text-sm font-bold text-deep">
+                  Your current teams
+                </legend>
+                <p className="mb-3 text-xs text-slate">
+                  Tick the teams to keep in the new plan. Teams you untick are
+                  withdrawn.
+                </p>
+                <ul className="space-y-2">
+                  {upgradeBase.map((t) => {
+                    const kept = keepIds.includes(t.id);
+                    return (
+                      <li key={t.id}>
+                        <label className="flex items-center gap-3 text-sm text-night">
+                          <input
+                            type="checkbox"
+                            checked={kept}
+                            disabled={!canKeepTeam(t)}
+                            onChange={() => toggleKeepTeam(t)}
+                            className="h-4 w-4 accent-azure"
+                          />
+                          <span className="font-semibold">{t.teamName}</span>
+                          <span className="text-xs text-slate">
+                            {getDivisionLabel(t.division, divisionOptions)}
+                          </span>
+                          {!kept && (
+                            <span className="text-xs font-semibold text-rose-700">
+                              Will be withdrawn
+                            </span>
+                          )}
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </fieldset>
+            )}
 
             {planForms.map((f, idx) => (
               <fieldset
@@ -1113,10 +1325,17 @@ function RegistrationWizardContent() {
                 disabled={savingStep1 || !selectedPlan || emailUnverified}
                 className="inline-flex min-h-[44px] items-center rounded-lg bg-azure px-6 py-2.5 text-sm font-bold text-white transition hover:bg-ocean disabled:opacity-60"
               >
-                {savingStep1 ? "Creating Teams..." : "Create Teams & Continue"}
+                {savingStep1
+                  ? isChange
+                    ? "Changing Plan..."
+                    : "Creating Teams..."
+                  : isChange
+                    ? "Change Plan"
+                    : "Create Teams & Continue"}
               </button>
             </div>
           </form>
+          )}
         </section>
       )}
 
