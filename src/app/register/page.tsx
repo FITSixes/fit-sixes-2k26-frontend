@@ -187,6 +187,7 @@ function RegistrationWizardContent() {
       setLoadingInit(true);
       setInitError(null);
       let planTeamsForStep: Team[] = [];
+      let redirecting = false;
       try {
         const [guide, existingTeam] = await Promise.all([
           apiFetch<HowToRegisterData>("/api/v1/public/how-to-register", {
@@ -240,6 +241,33 @@ function RegistrationWizardContent() {
               : inferInitialStep(existingTeam),
           );
         } else if (user) {
+          if (
+            !upgradeFromId &&
+            user.organizationType === "INDUSTRY" &&
+            !user.isPartner
+          ) {
+            // A company that already registered adds teams by upgrading its
+            // plan. A fresh plan here would count its current teams too and fail.
+            const mine = await apiFetch<Team[] | { teams?: Team[] }>(
+              "/api/v1/teams/my",
+              { method: "GET" },
+            );
+            const list = Array.isArray(mine) ? mine : (mine.teams ?? []);
+            const current = list.find(
+              (t) =>
+                t.registrationGroupId &&
+                t.status !== "WITHDRAWN" &&
+                t.status !== "REJECTED",
+            );
+            if (!active) return;
+            if (current) {
+              redirecting = true;
+              router.replace(
+                `/register?upgradeFrom=${encodeURIComponent(current.id)}`,
+              );
+              return;
+            }
+          }
           if (upgradeFromId) {
             const mine = await apiFetch<Team[] | { teams?: Team[] }>(
               "/api/v1/teams/my",
@@ -271,7 +299,7 @@ function RegistrationWizardContent() {
             .message,
         );
       } finally {
-        if (active) setLoadingInit(false);
+        if (active && !redirecting) setLoadingInit(false);
       }
     }
 
@@ -279,7 +307,7 @@ function RegistrationWizardContent() {
     return () => {
       active = false;
     };
-  }, [resumeTeamId, upgradeFromId, user]);
+  }, [resumeTeamId, upgradeFromId, user, router]);
 
   const divisionOptions = useMemo(() => {
     if (howToData?.divisionsConfig && howToData.divisionsConfig.length > 0) {
@@ -975,6 +1003,12 @@ function RegistrationWizardContent() {
                     ) : null;
                   })}
                 </ul>
+                {isUpgrade && planOptions.length === 0 && (
+                  <p className="mt-1.5 text-xs font-semibold text-rose-700">
+                    Your company is already on the largest plan. To add more
+                    teams, contact the organizing committee.
+                  </p>
+                )}
                 {selectedPlan && (
                   <p className="mt-1.5 text-xs font-semibold text-azure">
                     {selectedPlan.mensTeams} men&apos;s +{" "}
