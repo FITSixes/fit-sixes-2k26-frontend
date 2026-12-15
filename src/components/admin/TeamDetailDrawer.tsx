@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import type { PaymentSlip, Team } from "@/lib/types";
+import { PaymentSlipUploadForm } from "@/components/portal/PaymentSlipUploadForm";
+import { SquadEditor } from "@/components/portal/SquadEditor";
+import { TeamMetadataEditor } from "@/components/portal/TeamMetadataEditor";
 import {
   ErrorBanner,
   LoadingState,
@@ -23,6 +27,8 @@ import {
   formatFileSize,
   getErrorMessage,
 } from "./admin-utils";
+
+type DraftEditor = "info" | "squad" | "slip";
 
 type ReviewDecision = "APPROVE" | "REQUEST_CHANGES" | "REJECT" | "WAITLIST";
 
@@ -51,6 +57,7 @@ export function TeamDetailDrawer({
   onClose: () => void;
   onReviewed: () => void;
 }) {
+  const { user } = useAuth();
   const [team, setTeam] = useState<Team | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +75,10 @@ export function TeamDetailDrawer({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
+
+  // Completing a captain's draft on their behalf
+  const [editor, setEditor] = useState<DraftEditor | null>(null);
+  const [submittingDraft, setSubmittingDraft] = useState(false);
 
   const loadTeam = useCallback(async (id: string) => {
     setLoading(true);
@@ -89,6 +100,7 @@ export function TeamDetailDrawer({
   }, []);
 
   useEffect(() => {
+    setEditor(null);
     if (!teamId) {
       setTeam(null);
       setSelectedSlip(null);
@@ -137,6 +149,47 @@ export function TeamDetailDrawer({
       setPreviewError(getErrorMessage(err, "Could not generate signed slip URL."));
     } finally {
       setPreviewLoading(false);
+    }
+  };
+
+  const handleEdited = async (message: string) => {
+    if (!team) return;
+    setEditor(null);
+    setSubmitError(null);
+    setSubmitSuccess(message);
+    await loadTeam(team.id);
+    onReviewed();
+  };
+
+  const handleSubmitDraft = async () => {
+    if (!team) return;
+    if (
+      !window.confirm(
+        `Submit "${team.teamName}" on behalf of the captain? The captain will be emailed that the team was submitted.`,
+      )
+    ) {
+      return;
+    }
+    setSubmittingDraft(true);
+    setSubmitError(null);
+    setSubmitSuccess(null);
+    try {
+      const updated = await apiFetch<Team>(`/api/v1/teams/${team.id}/submit`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      setEditor(null);
+      setSubmitSuccess(
+        updated.status === "WAITLISTED"
+          ? "Team submitted, but the division is full, so it was waitlisted."
+          : "Team submitted. Check the payment slip, then approve it below.",
+      );
+      await loadTeam(team.id);
+      onReviewed();
+    } catch (err) {
+      setSubmitError(getErrorMessage(err, "Failed to submit this team."));
+    } finally {
+      setSubmittingDraft(false);
     }
   };
 
@@ -203,6 +256,15 @@ export function TeamDetailDrawer({
     : [];
 
   const players = team?.players ?? [];
+  const isDraft = team?.status === "DRAFT";
+  // Reviewers can record decisions, but only admins can edit or submit a team.
+  const canComplete =
+    user?.role === "ADMIN" &&
+    (isDraft || team?.status === "CHANGES_REQUESTED");
+  const missing = [
+    players.length < 6 ? "at least 6 players" : null,
+    slips.some((slip) => slip.status !== "REJECTED") ? null : "a payment slip",
+  ].filter(Boolean);
   const isPdfPreview =
     previewMime.toLowerCase().includes("pdf") ||
     selectedSlip?.fileMimeType?.toLowerCase().includes("pdf") ||
@@ -495,110 +557,200 @@ export function TeamDetailDrawer({
             )}
           </section>
 
-          {/* Review Decision Form */}
-          <section className="rounded-xl border border-azure/25 bg-pale/40 p-4">
-            <h3 className="font-display text-lg font-extrabold tracking-wide text-text uppercase">
-              Record Review Decision
-            </h3>
-            <form onSubmit={handleSubmitReview} className="mt-3 space-y-4">
-              {submitError && (
-                <ErrorBanner
-                  message={submitError}
-                  onDismiss={() => setSubmitError(null)}
-                />
-              )}
-              {submitSuccess && (
-                <SuccessBanner
-                  message={submitSuccess}
-                  onDismiss={() => setSubmitSuccess(null)}
-                />
-              )}
+          {submitError && (
+            <ErrorBanner
+              message={submitError}
+              onDismiss={() => setSubmitError(null)}
+            />
+          )}
+          {submitSuccess && (
+            <SuccessBanner
+              message={submitSuccess}
+              onDismiss={() => setSubmitSuccess(null)}
+            />
+          )}
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="review-decision" className={adminLabelClass}>
-                    Decision
-                  </label>
-                  <select
-                    id="review-decision"
-                    value={decision}
-                    onChange={(event) =>
-                      setDecision(event.target.value as ReviewDecision)
-                    }
-                    className={adminInputClass}
-                  >
-                    <option value="APPROVE">Approve Team & Verify Slip</option>
-                    <option value="REQUEST_CHANGES">
-                      Request Changes (Notes Required)
-                    </option>
-                    <option value="WAITLIST">Waitlist Team</option>
-                    <option value="REJECT">Reject Team (Notes Required)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="review-slip" className={adminLabelClass}>
-                    Payment Slip (Optional)
-                  </label>
-                  <select
-                    id="review-slip"
-                    value={slipId}
-                    onChange={(event) => setSlipId(event.target.value)}
-                    className={adminInputClass}
-                  >
-                    <option value="">None / Latest Slip</option>
-                    {slips.map((slip) => (
-                      <option key={slip.id} value={slip.id}>
-                        {slip.bankName} · {slip.referenceNumber} (
-                        {formatCurrencyLkr(slip.paidAmountLkr)})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
+          {/* Complete the registration on the captain's behalf */}
+          {canComplete && (
+            <section className="space-y-4 rounded-xl border border-amber-300 bg-amber-50/60 p-4">
               <div>
-                <label htmlFor="review-notes" className={adminLabelClass}>
-                  Reviewer Notes{" "}
-                  {requiresNotes ? (
-                    <span className="text-rose-700">* Required</span>
-                  ) : (
-                    "(Optional)"
-                  )}
-                </label>
-                <textarea
-                  id="review-notes"
-                  rows={3}
-                  required={requiresNotes}
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                  placeholder={
-                    requiresNotes
-                      ? "Explain clearly what the captain needs to fix or why the registration was rejected..."
-                      : "Optional verification notes (e.g. bank reference verified)..."
-                  }
-                  className={adminInputClass}
-                />
+                <h3 className="font-display text-lg font-extrabold tracking-wide text-text uppercase">
+                  Complete for Captain
+                </h3>
+                <p className="mt-1 text-sm text-slate">
+                  {isDraft
+                    ? "The captain has not submitted this team, so it cannot be approved yet. You can fix its details and submit it for them, even after registration closes."
+                    : "Changes were requested from the captain. You can make them here and submit the team again."}
+                </p>
+                {missing.length > 0 && (
+                  <p className="mt-2 text-sm font-semibold text-amber-900">
+                    Still needed before submitting: {missing.join(" and ")}.
+                  </p>
+                )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    ["info", "Edit Team Info"],
+                    ["squad", "Edit Squad"],
+                    ["slip", "Upload Payment Slip"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-expanded={editor === key}
+                    onClick={() => setEditor(editor === key ? null : key)}
+                    className={adminSecondaryBtnClass}
+                  >
+                    {editor === key ? "Close" : label}
+                  </button>
+                ))}
                 <button
                   type="button"
-                  onClick={onClose}
-                  className={adminSecondaryBtnClass}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
+                  disabled={
+                    submittingDraft || editor !== null || missing.length > 0
+                  }
+                  onClick={() => void handleSubmitDraft()}
                   className={adminPrimaryBtnClass}
                 >
-                  {submitting ? "Submitting Decision..." : "Submit Decision"}
+                  {submittingDraft ? "Submitting..." : "Submit for Captain"}
                 </button>
               </div>
-            </form>
-          </section>
+
+              {editor === "info" && (
+                <TeamMetadataEditor
+                  team={team}
+                  onCancel={() => setEditor(null)}
+                  onSaved={() => void handleEdited("Team details saved.")}
+                />
+              )}
+              {editor === "squad" && (
+                <div className="rounded-xl border border-azure/20 bg-white p-4">
+                  <SquadEditor
+                    teamId={team.id}
+                    division={team.division}
+                    initialPlayers={team.players}
+                    captainName={team.captainName}
+                    onSaved={() => void handleEdited("Squad saved.")}
+                  />
+                </div>
+              )}
+              {editor === "slip" && (
+                <div className="rounded-xl border border-azure/20 bg-white p-4">
+                  <PaymentSlipUploadForm
+                    teamId={team.id}
+                    defaultAmountLkr={team.planTotalLkr ?? team.feeAmountLkr}
+                    onUploaded={() =>
+                      void handleEdited("Payment slip uploaded.")
+                    }
+                  />
+                </div>
+              )}
+            </section>
+          )}
+
+          {isDraft && !canComplete && (
+            <p className="rounded-xl border border-amber-300 bg-amber-50/60 p-4 text-sm text-slate">
+              The captain has not submitted this team, so it cannot be reviewed
+              yet. An admin can complete and submit it.
+            </p>
+          )}
+
+          {/* Review Decision Form: a draft must be submitted first */}
+          {!isDraft && (
+            <section className="rounded-xl border border-azure/25 bg-pale/40 p-4">
+              <h3 className="font-display text-lg font-extrabold tracking-wide text-text uppercase">
+                Record Review Decision
+              </h3>
+              <form onSubmit={handleSubmitReview} className="mt-3 space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="review-decision" className={adminLabelClass}>
+                      Decision
+                    </label>
+                    <select
+                      id="review-decision"
+                      value={decision}
+                      onChange={(event) =>
+                        setDecision(event.target.value as ReviewDecision)
+                      }
+                      className={adminInputClass}
+                    >
+                      <option value="APPROVE">Approve Team & Verify Slip</option>
+                      <option value="REQUEST_CHANGES">
+                        Request Changes (Notes Required)
+                      </option>
+                      <option value="WAITLIST">Waitlist Team</option>
+                      <option value="REJECT">Reject Team (Notes Required)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="review-slip" className={adminLabelClass}>
+                      Payment Slip (Optional)
+                    </label>
+                    <select
+                      id="review-slip"
+                      value={slipId}
+                      onChange={(event) => setSlipId(event.target.value)}
+                      className={adminInputClass}
+                    >
+                      <option value="">None / Latest Slip</option>
+                      {slips.map((slip) => (
+                        <option key={slip.id} value={slip.id}>
+                          {slip.bankName} · {slip.referenceNumber} (
+                          {formatCurrencyLkr(slip.paidAmountLkr)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="review-notes" className={adminLabelClass}>
+                    Reviewer Notes{" "}
+                    {requiresNotes ? (
+                      <span className="text-rose-700">* Required</span>
+                    ) : (
+                      "(Optional)"
+                    )}
+                  </label>
+                  <textarea
+                    id="review-notes"
+                    rows={3}
+                    required={requiresNotes}
+                    value={notes}
+                    onChange={(event) => setNotes(event.target.value)}
+                    placeholder={
+                      requiresNotes
+                        ? "Explain clearly what the captain needs to fix or why the registration was rejected..."
+                        : "Optional verification notes (e.g. bank reference verified)..."
+                    }
+                    className={adminInputClass}
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className={adminSecondaryBtnClass}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className={adminPrimaryBtnClass}
+                  >
+                    {submitting ? "Submitting Decision..." : "Submit Decision"}
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
         </div>
       )}
     </ModalDrawer>
