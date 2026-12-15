@@ -32,13 +32,14 @@ import {
   formatTeamCount,
   getDivisionConfig,
   getDivisionLabel,
+  getMissingDetails,
   mapPortalApiError,
 } from "@/components/portal/portalUtils";
 
 const STEPS = [
   { num: 1, title: "Team Info", desc: "Division & captain details" },
-  { num: 2, title: "Squad Roster", desc: "6–8 players & captain" },
-  { num: 3, title: "Payment Slip", desc: "Upload bank slip (<= 5 MB)" },
+  { num: 2, title: "Squad Roster", desc: "Can be completed later" },
+  { num: 3, title: "Payment Slip", desc: "Can be uploaded later" },
   { num: 4, title: "Review & Submit", desc: "Confirm & send for review" },
 ] as const;
 
@@ -394,6 +395,16 @@ function RegistrationWizardContent() {
 
   const shownSlips = isPlanTeam ? planSlips : slips;
 
+  // The next plan team without a full squad. Only looks ahead, so skipped teams do not come back.
+  const nextSquadTeam = isPlanTeam
+    ? editablePlanTeams
+        .slice(editablePlanTeams.findIndex((t) => t.id === team?.id) + 1)
+        .find((t) => (t.players?.length ?? 0) < 6)
+    : undefined;
+  const missingByTeam = (isPlanTeam ? editablePlanTeams : team ? [team] : [])
+    .map((t) => ({ name: t.teamName, missing: getMissingDetails(t) }))
+    .filter(({ missing }) => missing.length > 0);
+
   // Plans offered: on an upgrade, only larger plans that keep every current team.
   // A plan change may move to any plan.
   const planOptions = useMemo(() => {
@@ -686,16 +697,12 @@ function RegistrationWizardContent() {
   function handleSquadSaved(savedPlayers: Player[]) {
     if (!team) return;
     applyTeamUpdate(team.id, (t) => ({ ...t, players: savedPlayers }));
-    if (isPlanTeam) {
-      const next = editablePlanTeams.find(
-        (t) => t.id !== team.id && (t.players?.length ?? 0) < 6,
-      );
-      if (next) {
-        setTeam(next);
-        return;
-      }
-    }
-    setStep(3);
+    leaveSquadStep();
+  }
+
+  function leaveSquadStep() {
+    if (nextSquadTeam) setTeam(nextSquadTeam);
+    else setStep(3);
   }
 
   async function handleSlipUploaded(slip: PaymentSlip) {
@@ -1561,8 +1568,9 @@ function RegistrationWizardContent() {
                 Step 2: Squad Roster — {team.teamName}
               </h2>
               <p className="mt-1 text-sm text-slate">
-                Add 6 playing members and up to 2 substitutes, and designate
-                exactly 1 captain.
+                Add 6 playing members and up to 2 substitutes, and choose 1
+                captain. If you don&apos;t know everyone yet, save what you have
+                or skip this step.
               </p>
             </div>
             <button
@@ -1608,12 +1616,23 @@ function RegistrationWizardContent() {
             disabled={!canEditDraft}
             disabledReason="This team can no longer be edited in the registration wizard."
             submitLabel={
-              isPlanTeam && planTeams.some((t) => t.id !== team.id && (t.players?.length ?? 0) < 6)
+              nextSquadTeam
                 ? "Save Squad & Continue to Next Team"
                 : "Save Squad & Continue to Payment"
             }
             onSaved={handleSquadSaved}
           />
+          {canEditDraft && (
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={leaveSquadStep}
+                className="rounded-lg border border-azure/25 px-4 py-2 text-xs font-semibold text-azure hover:bg-pale"
+              >
+                Skip for now &rarr;
+              </button>
+            </div>
+          )}
         </section>
       )}
 
@@ -1637,8 +1656,8 @@ function RegistrationWizardContent() {
                     {slipAmountDue < planTotal
                       ? ` (upgrade difference; plan total ${formatLkr(planTotal)})`
                       : ""}
-                    . Payment must cover the full plan price before you can
-                    submit. The slip is applied to all{" "}
+                    . Your registration can be approved once the full price is
+                    paid. The slip is applied to all{" "}
                     {editablePlanTeams.length} draft team(s).
                   </>
                 ) : (
@@ -1727,6 +1746,17 @@ function RegistrationWizardContent() {
             }
             onUploaded={handleSlipUploaded}
           />
+          {shownSlips.length === 0 && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setStep(4)}
+                className="rounded-lg border border-azure/25 px-4 py-2 text-xs font-semibold text-azure hover:bg-pale"
+              >
+                Skip for now &rarr;
+              </button>
+            </div>
+          )}
         </section>
       )}
 
@@ -1916,7 +1946,7 @@ function RegistrationWizardContent() {
 
             {players.length === 0 ? (
               <p className="text-sm text-rose-700">
-                No players saved yet. Please complete Step 2 first.
+                No players saved yet.
               </p>
             ) : (
               <div className="overflow-x-auto">
@@ -1948,7 +1978,7 @@ function RegistrationWizardContent() {
                           {p.role.replace("_", " ")}
                         </td>
                         <td className="py-2 pr-3 font-mono text-text">
-                          {p.identifierType}: {p.identifierNumber}
+                          {p.identifierType}: {p.identifierNumber || "missing"}
                         </td>
                         <td className="py-2 pr-3">
                           {p.isSubstitute ? "Substitute" : "Playing"}
@@ -1977,7 +2007,7 @@ function RegistrationWizardContent() {
             </div>
             {shownSlips.length === 0 ? (
               <p className="text-sm text-rose-700">
-                No payment slip uploaded yet. Please complete Step 3 first.
+                No payment slip uploaded yet.
               </p>
             ) : (
               <div className="space-y-2">
@@ -2057,6 +2087,26 @@ function RegistrationWizardContent() {
             </div>
           )}
 
+          {missingByTeam.length > 0 && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+              <p className="font-bold">
+                You can submit now and add these later from your dashboard:
+              </p>
+              <ul className="mt-1.5 list-disc space-y-0.5 pl-5">
+                {missingByTeam.map(({ name, missing }) => (
+                  <li key={name}>
+                    {isPlanTeam ? <strong>{name}: </strong> : null}
+                    {missing.join(", ")}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1.5 text-xs">
+                The committee can only approve your registration after the
+                payment slip is uploaded.
+              </p>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <Link
               href="/dashboard"
@@ -2066,12 +2116,7 @@ function RegistrationWizardContent() {
             </Link>
             <button
               type="button"
-              disabled={
-                submitting ||
-                !canEditDraft ||
-                !allSquadsReady ||
-                !hasAnySlip
-              }
+              disabled={submitting || !canEditDraft}
               onClick={handleFinalSubmit}
               className="inline-flex min-h-[48px] items-center rounded-lg bg-azure px-7 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-ocean disabled:opacity-60"
             >

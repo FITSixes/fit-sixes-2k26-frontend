@@ -37,6 +37,7 @@ export default function AdminTeamsPage() {
 
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [pendingOnly, setPendingOnly] = useState(false);
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
 
   const loadTeams = useCallback(async () => {
@@ -47,6 +48,7 @@ export default function AdminTeamsPage() {
       params.set("status", statusFilter);
       params.set("division", divisionFilter);
       params.set("search", appliedSearch);
+      if (pendingOnly) params.set("hasPendingChanges", "true");
       params.set("page", String(page));
       params.set("limit", String(limit));
 
@@ -61,7 +63,7 @@ export default function AdminTeamsPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, divisionFilter, appliedSearch, page, limit]);
+  }, [statusFilter, divisionFilter, appliedSearch, pendingOnly, page, limit]);
 
   useEffect(() => {
     void loadTeams();
@@ -78,6 +80,7 @@ export default function AdminTeamsPage() {
     setDivisionFilter("");
     setSearchInput("");
     setAppliedSearch("");
+    setPendingOnly(false);
     setPage(1);
   };
 
@@ -176,6 +179,19 @@ export default function AdminTeamsPage() {
             Reset
           </button>
         </div>
+
+        <label className="flex items-center gap-2 text-sm font-medium text-text md:col-span-12">
+          <input
+            type="checkbox"
+            checked={pendingOnly}
+            onChange={(e) => {
+              setPendingOnly(e.target.checked);
+              setPage(1);
+            }}
+            className="accent-azure"
+          />
+          Only teams with changes waiting for approval
+        </label>
       </form>
 
       <div className="overflow-hidden rounded-2xl border border-azure/15 bg-white shadow-xs">
@@ -268,6 +284,11 @@ export default function AdminTeamsPage() {
                             "border-slate/30 bg-white text-slate"
                           }
                         />
+                        {team.pendingChanges && (
+                          <span className="mt-1 block text-xs font-semibold whitespace-nowrap text-amber-800">
+                            Changes waiting
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-xs whitespace-nowrap text-slate">
                         {formatDateTime(team.submittedAt || team.createdAt)}

@@ -13,6 +13,7 @@ import type {
 } from "@/lib/types";
 import { AuthGuard } from "@/components/portal/AuthGuard";
 import { PaymentSlipUploadForm } from "@/components/portal/PaymentSlipUploadForm";
+import { PendingChangesSummary } from "@/components/portal/PendingChangesSummary";
 import { PortalShell } from "@/components/portal/PortalHeader";
 import { SlipPreviewModal } from "@/components/portal/SlipPreviewModal";
 import { SquadEditor } from "@/components/portal/SquadEditor";
@@ -23,10 +24,12 @@ import {
   TeamStatusBadge,
 } from "@/components/portal/StatusBadge";
 import {
+  editsNeedApproval,
   filterUpgradePlans,
   formatDateTime,
   formatLkr,
   getDivisionLabel,
+  getMissingDetails,
   isSquadEditable,
   mapPortalApiError,
 } from "@/components/portal/portalUtils";
@@ -439,12 +442,15 @@ function DashboardContent() {
               team.status,
               howToData?.squadLockAt,
             );
-            const canEditMetadata =
-              team.status === "DRAFT" || team.status === "CHANGES_REQUESTED";
-            const canUploadSlip =
-              team.status === "DRAFT" || team.status === "CHANGES_REQUESTED";
             const canWithdraw =
               team.status !== "WITHDRAWN" && team.status !== "REJECTED";
+            const needsApproval = editsNeedApproval(team.status);
+            const canEditMetadata = canWithdraw;
+            const canUploadSlip = canWithdraw && team.status !== "APPROVED";
+            const missing =
+              canWithdraw && team.status !== "DRAFT"
+                ? getMissingDetails(team)
+                : [];
             const isEditingInfo = editingTeamInfoId === team.id;
             const isEditingSquad = editingSquadTeamId === team.id;
             const isUploadingSlip = uploadingSlipTeamId === team.id;
@@ -602,6 +608,27 @@ function DashboardContent() {
                   </div>
                 )}
 
+                {/* Submitted without everything */}
+                {missing.length > 0 && (
+                  <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                    <strong>Still needed:</strong> {missing.join(", ")}.
+                  </p>
+                )}
+
+                {/* Edits waiting for an admin */}
+                {team.pendingChanges && canWithdraw && (
+                  <div className="rounded-xl border border-azure/30 bg-pale/60 px-4 py-3 text-sm text-deep">
+                    <p className="font-bold">
+                      Changes waiting for the committee&apos;s approval
+                    </p>
+                    <p className="mt-0.5 mb-3 text-xs text-slate">
+                      Sent {formatDateTime(team.pendingChanges.requestedAt)}.
+                      Your team stays as shown below until they are accepted.
+                    </p>
+                    <PendingChangesSummary team={team} />
+                  </div>
+                )}
+
                 {/* Action feedback */}
                 {feedback && (
                   <div
@@ -651,6 +678,7 @@ function DashboardContent() {
                   <TeamMetadataEditor
                     team={team}
                     divisionsConfig={howToData?.divisionsConfig}
+                    forApproval={needsApproval}
                     onCancel={() => setEditingTeamInfoId(null)}
                     onSaved={(updated) => {
                       updateTeamInState(team.id, (prev) => ({
@@ -662,7 +690,11 @@ function DashboardContent() {
                         ...prev,
                         [team.id]: {
                           type: "success",
-                          text: "Team contact details updated.",
+                          text: !needsApproval
+                            ? "Team contact details updated."
+                            : updated.pendingChanges
+                              ? "Changes sent. They apply once the committee accepts them."
+                              : "No changes are waiting for approval.",
                         },
                       }));
                     }}
@@ -697,7 +729,10 @@ function DashboardContent() {
                           ...prev,
                           [team.id]: {
                             type: "success",
-                            text: "New payment slip uploaded. Remember to re-submit your team if changes were requested.",
+                            text:
+                              team.status === "CHANGES_REQUESTED"
+                                ? "New payment slip uploaded. Remember to re-submit your team."
+                                : "New payment slip uploaded.",
                           },
                         }));
                       }}
@@ -715,21 +750,28 @@ function DashboardContent() {
                       teamId={team.id}
                       division={team.division}
                       divisionsConfig={howToData?.divisionsConfig}
-                      initialPlayers={players}
+                      initialPlayers={team.pendingChanges?.players ?? players}
                       captainName={team.captainName}
                       disabled={!squadUnlocked}
-                      submitLabel="Save Squad Changes"
-                      onSaved={(savedPlayers: Player[]) => {
+                      submitLabel={
+                        needsApproval
+                          ? "Send Squad for Approval"
+                          : "Save Squad Changes"
+                      }
+                      onSaved={(savedPlayers: Player[], pendingChanges) => {
                         updateTeamInState(team.id, (prev) => ({
                           ...prev,
                           players: savedPlayers,
+                          pendingChanges,
                         }));
                         setEditingSquadTeamId(null);
                         setTeamActionFeedback((prev) => ({
                           ...prev,
                           [team.id]: {
                             type: "success",
-                            text: "Squad roster updated.",
+                            text: needsApproval
+                              ? "Squad sent. It applies once the committee accepts it."
+                              : "Squad roster updated.",
                           },
                         }));
                       }}
@@ -775,7 +817,7 @@ function DashboardContent() {
                               </span>
                               <span className="text-slate">
                                 {p.role.replace("_", " ")} ·{" "}
-                                {p.identifierNumber}
+                                {p.identifierNumber || "ID missing"}
                               </span>
                             </li>
                           ))}

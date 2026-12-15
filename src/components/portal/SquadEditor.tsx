@@ -6,6 +6,7 @@ import type {
   DivisionCode,
   DivisionConfig,
   IdentifierType,
+  PendingTeamChanges,
   Player,
   PlayerRole,
 } from "@/lib/types";
@@ -13,10 +14,13 @@ import {
   IDENTIFIER_TYPE_OPTIONS,
   PLAYER_ROLE_OPTIONS,
   getSquadBounds,
+  isBlankPlayer,
   mapPortalApiError,
   validateSquadDraft,
   type SquadDraftInput,
 } from "./portalUtils";
+
+type InitialPlayer = Omit<Player, "id" | "teamId"> & { id?: string };
 
 interface SquadRow extends SquadDraftInput {
   _key: string;
@@ -46,7 +50,7 @@ function makeEmptyRow(
 }
 
 function toSquadRows(
-  players: Player[] | undefined,
+  players: InitialPlayer[] | undefined,
   division: DivisionCode,
   minPlayers: number,
   captainName?: string,
@@ -72,12 +76,16 @@ export interface SquadEditorProps {
   teamId: string;
   division: DivisionCode;
   divisionsConfig?: DivisionConfig[];
-  initialPlayers?: Player[];
+  initialPlayers?: InitialPlayer[];
   captainName?: string;
   disabled?: boolean;
   disabledReason?: string;
   submitLabel?: string;
-  onSaved?: (players: Player[]) => void;
+  /** Gets the team's current players and, for a submitted team, the edits waiting for approval. */
+  onSaved?: (
+    players: Player[],
+    pendingChanges: PendingTeamChanges | null,
+  ) => void;
 }
 
 export function SquadEditor({
@@ -175,7 +183,7 @@ export function SquadEditor({
       return;
     }
 
-    const payload = rows.map((row) => ({
+    const payload = rows.filter((row) => !isBlankPlayer(row)).map((row) => ({
       fullName: row.fullName.trim(),
       role: row.role as PlayerRole,
       isCaptain: row.isCaptain,
@@ -187,7 +195,8 @@ export function SquadEditor({
     setSaving(true);
     try {
       const result = await apiFetch<
-        Player[] | { players?: Player[] }
+        | Player[]
+        | { players?: Player[]; pendingChanges?: PendingTeamChanges | null }
       >(`/api/v1/teams/${teamId}/players`, {
         method: "PUT",
         body: JSON.stringify({ players: payload }),
@@ -198,15 +207,16 @@ export function SquadEditor({
         : Array.isArray(result?.players)
           ? result.players
           : payload.map((p, idx) => ({
-              id: rows[idx]?._key || `saved-${idx}`,
+              id: `saved-${idx}`,
               teamId,
               ...p,
             }));
 
-      setSuccessMsg(
-        `Squad saved (${savedPlayers.length} players).`,
-      );
-      onSaved?.(savedPlayers);
+      const pendingChanges = Array.isArray(result)
+        ? null
+        : (result?.pendingChanges ?? null);
+      setSuccessMsg(`Squad saved (${payload.length} players).`);
+      onSaved?.(savedPlayers, pendingChanges);
     } catch (error) {
       const mapped = mapPortalApiError(
         error,
@@ -218,6 +228,9 @@ export function SquadEditor({
       setSaving(false);
     }
   }
+
+  // Counts blank rows too, so a new row starts as a substitute once six playing rows exist.
+  const playingRows = rows.filter((row) => !row.isSubstitute).length;
 
   const inputClass =
     "w-full rounded-lg border border-azure/25 bg-white px-3 py-2 text-sm text-night placeholder:text-slate/60 focus:border-azure focus:outline-none disabled:bg-pale/50 disabled:text-slate";
@@ -265,10 +278,10 @@ export function SquadEditor({
             className={`rounded-full px-2.5 py-1 ${
               validation.captains === 1
                 ? "bg-emerald-100 text-emerald-800"
-                : "bg-rose-100 text-rose-800"
+                : "bg-amber-100 text-amber-900"
             }`}
           >
-            Captain: {validation.captains === 1 ? "Selected" : "Required (1)"}
+            Captain: {validation.captains === 1 ? "Selected" : "Not set yet"}
           </span>
         </div>
 
@@ -277,11 +290,11 @@ export function SquadEditor({
             <button
               type="button"
               onClick={() =>
-                addPlayer(validation.playing >= bounds.playingCount)
+                addPlayer(playingRows >= bounds.playingCount)
               }
               className="rounded-lg border border-azure bg-white px-3 py-1.5 text-xs font-bold text-azure transition hover:bg-azure hover:text-white"
             >
-              + Add {validation.playing >= bounds.playingCount ? "Substitute" : "Player"}
+              + Add {playingRows >= bounds.playingCount ? "Substitute" : "Player"}
             </button>
           </div>
         )}
@@ -358,7 +371,6 @@ export function SquadEditor({
                 </label>
                 <input
                   type="text"
-                  required
                   disabled={disabled}
                   value={row.fullName}
                   onChange={(e) =>
@@ -413,11 +425,10 @@ export function SquadEditor({
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate">
-                  ID Number *
+                  ID Number
                 </label>
                 <input
                   type="text"
-                  required
                   disabled={disabled}
                   value={row.identifierNumber}
                   onChange={(e) =>
@@ -457,8 +468,9 @@ export function SquadEditor({
       {!disabled && (
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <p className="text-xs text-slate">
-            Note: Player IDs are verified on match day and cannot overlap with
-            another active team in the same division.
+            You can save an incomplete squad and add the rest later. Player IDs
+            are verified on match day and cannot overlap with another active
+            team in the same division.
           </p>
           <button
             type="submit"
