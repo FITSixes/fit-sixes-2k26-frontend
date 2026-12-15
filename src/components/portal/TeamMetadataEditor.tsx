@@ -8,23 +8,30 @@ import { getDivisionLabel, mapPortalApiError } from "./portalUtils";
 export function TeamMetadataEditor({
   team,
   divisionsConfig,
+  forApproval = false,
   onSaved,
   onCancel,
 }: {
   team: Team;
   divisionsConfig?: DivisionConfig[];
+  /** The edits wait for an admin: start from the ones already sent. */
+  forApproval?: boolean;
   onSaved: (updated: Team) => void;
   onCancel: () => void;
 }) {
-  const [teamName, setTeamName] = useState(team.teamName);
+  const initial = {
+    ...team,
+    ...(forApproval ? team.pendingChanges?.details : undefined),
+  };
+  const [teamName, setTeamName] = useState(initial.teamName);
   const [organizationName, setOrganizationName] = useState(
-    team.organizationName,
+    initial.organizationName,
   );
-  const [captainName, setCaptainName] = useState(team.captainName);
-  const [captainEmail, setCaptainEmail] = useState(team.captainEmail);
-  const [captainPhone, setCaptainPhone] = useState(team.captainPhone);
+  const [captainName, setCaptainName] = useState(initial.captainName);
+  const [captainEmail, setCaptainEmail] = useState(initial.captainEmail);
+  const [captainPhone, setCaptainPhone] = useState(initial.captainPhone);
   const [viceCaptainPhone, setViceCaptainPhone] = useState(
-    team.viceCaptainPhone ?? "",
+    initial.viceCaptainPhone ?? "",
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -169,7 +176,11 @@ export function TeamMetadataEditor({
           disabled={saving}
           className="rounded-lg bg-azure px-4 py-2 text-xs font-bold text-white hover:bg-ocean disabled:opacity-60"
         >
-          {saving ? "Saving..." : "Save Team Details"}
+          {saving
+            ? "Saving..."
+            : forApproval
+              ? "Send Changes for Approval"
+              : "Save Team Details"}
         </button>
       </div>
     </form>

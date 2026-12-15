@@ -5,6 +5,8 @@ import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { PaymentSlip, Team } from "@/lib/types";
 import { PaymentSlipUploadForm } from "@/components/portal/PaymentSlipUploadForm";
+import { PendingChangesSummary } from "@/components/portal/PendingChangesSummary";
+import { getMissingDetails } from "@/components/portal/portalUtils";
 import { SquadEditor } from "@/components/portal/SquadEditor";
 import { TeamMetadataEditor } from "@/components/portal/TeamMetadataEditor";
 import {
@@ -80,6 +82,10 @@ export function TeamDetailDrawer({
   const [editor, setEditor] = useState<DraftEditor | null>(null);
   const [submittingDraft, setSubmittingDraft] = useState(false);
 
+  // Accepting or declining a captain's edits
+  const [changeNotes, setChangeNotes] = useState("");
+  const [reviewingChanges, setReviewingChanges] = useState(false);
+
   const loadTeam = useCallback(async (id: string) => {
     setLoading(true);
     setError(null);
@@ -101,6 +107,7 @@ export function TeamDetailDrawer({
 
   useEffect(() => {
     setEditor(null);
+    setChangeNotes("");
     if (!teamId) {
       setTeam(null);
       setSelectedSlip(null);
@@ -161,11 +168,49 @@ export function TeamDetailDrawer({
     onReviewed();
   };
 
+  const handleReviewChanges = async (choice: "ACCEPT" | "DECLINE") => {
+    if (!team?.pendingChanges) return;
+    const trimmed = changeNotes.trim();
+    if (choice === "DECLINE" && !trimmed) {
+      setSubmitSuccess(null);
+      setSubmitError("Write a note telling the captain why, then decline.");
+      return;
+    }
+    setReviewingChanges(true);
+    setSubmitError(null);
+    setSubmitSuccess(null);
+    try {
+      await apiFetch<Team>(`/api/v1/admin/teams/${team.id}/changes/review`, {
+        method: "POST",
+        body: JSON.stringify({
+          decision: choice,
+          requestedAt: team.pendingChanges.requestedAt,
+          ...(trimmed ? { notes: trimmed } : {}),
+        }),
+      });
+      setChangeNotes("");
+      setSubmitSuccess(
+        choice === "ACCEPT"
+          ? "Changes accepted and applied to the team."
+          : "Changes declined. The captain sees your note on their dashboard.",
+      );
+    } catch (err) {
+      setSubmitError(getErrorMessage(err, "Failed to review the changes."));
+    } finally {
+      // Also after an error: the captain may have sent newer changes.
+      await loadTeam(team.id);
+      onReviewed();
+      setReviewingChanges(false);
+    }
+  };
+
   const handleSubmitDraft = async () => {
     if (!team) return;
     if (
       !window.confirm(
-        `Submit "${team.teamName}" on behalf of the captain? The captain will be emailed that the team was submitted.`,
+        `Submit "${team.teamName}" on behalf of the captain?${
+          missing.length > 0 ? ` Still missing: ${missing.join(", ")}.` : ""
+        } The captain will be emailed that the team was submitted.`,
       )
     ) {
       return;
@@ -258,13 +303,10 @@ export function TeamDetailDrawer({
   const players = team?.players ?? [];
   const isDraft = team?.status === "DRAFT";
   // Reviewers can record decisions, but only admins can edit or submit a team.
-  const canComplete =
-    user?.role === "ADMIN" &&
-    (isDraft || team?.status === "CHANGES_REQUESTED");
-  const missing = [
-    players.length < 6 ? "at least 6 players" : null,
-    slips.some((slip) => slip.status !== "REJECTED") ? null : "a payment slip",
-  ].filter(Boolean);
+  const isAdmin = user?.role === "ADMIN";
+  const isOpen = team?.status !== "WITHDRAWN" && team?.status !== "REJECTED";
+  const canSubmit = isDraft || team?.status === "CHANGES_REQUESTED";
+  const missing = team && isOpen ? getMissingDetails(team) : [];
   const isPdfPreview =
     previewMime.toLowerCase().includes("pdf") ||
     selectedSlip?.fileMimeType?.toLowerCase().includes("pdf") ||
@@ -411,7 +453,7 @@ export function TeamDetailDrawer({
                           )}
                         </td>
                         <td className="px-3 py-2 font-mono text-xs text-text">
-                          {player.identifierType}: {player.identifierNumber}
+                          {player.identifierType}: {player.identifierNumber || "missing"}
                         </td>
                       </tr>
                     ))}
@@ -570,21 +612,81 @@ export function TeamDetailDrawer({
             />
           )}
 
-          {/* Complete the registration on the captain's behalf */}
-          {canComplete && (
+          {/* A captain's edits to a submitted team */}
+          {team.pendingChanges && isOpen && (
             <section className="space-y-4 rounded-xl border border-amber-300 bg-amber-50/60 p-4">
               <div>
                 <h3 className="font-display text-lg font-extrabold tracking-wide text-text uppercase">
-                  Complete for Captain
+                  Captain&apos;s Changes
+                </h3>
+                <p className="mt-1 text-sm text-slate">
+                  Sent {formatDateTime(team.pendingChanges.requestedAt)}. The
+                  team stays as it is until an admin accepts them.
+                </p>
+              </div>
+              <PendingChangesSummary team={team} />
+              {isAdmin && (
+                <>
+                  <div>
+                    <label htmlFor="change-notes" className={adminLabelClass}>
+                      Note to captain (required to decline)
+                    </label>
+                    <textarea
+                      id="change-notes"
+                      rows={2}
+                      value={changeNotes}
+                      onChange={(event) => setChangeNotes(event.target.value)}
+                      className={adminInputClass}
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={reviewingChanges}
+                      onClick={() => void handleReviewChanges("ACCEPT")}
+                      className={adminPrimaryBtnClass}
+                    >
+                      Accept Changes
+                    </button>
+                    <button
+                      type="button"
+                      disabled={reviewingChanges}
+                      onClick={() => void handleReviewChanges("DECLINE")}
+                      className={adminSecondaryBtnClass}
+                    >
+                      Decline Changes
+                    </button>
+                  </div>
+                </>
+              )}
+            </section>
+          )}
+
+          {/* Edit the team, and submit a draft on the captain's behalf */}
+          {isAdmin && isOpen && (
+            <section
+              className={`space-y-4 rounded-xl border p-4 ${
+                canSubmit
+                  ? "border-amber-300 bg-amber-50/60"
+                  : "border-azure/15 bg-white"
+              }`}
+            >
+              <div>
+                <h3 className="font-display text-lg font-extrabold tracking-wide text-text uppercase">
+                  {canSubmit ? "Complete for Captain" : "Edit Team"}
                 </h3>
                 <p className="mt-1 text-sm text-slate">
                   {isDraft
                     ? "The captain has not submitted this team, so it cannot be approved yet. You can fix its details and submit it for them, even after registration closes."
-                    : "Changes were requested from the captain. You can make them here and submit the team again."}
+                    : canSubmit
+                      ? "Changes were requested from the captain. You can make them here and submit the team again."
+                      : "Your edits apply right away, without approval."}
                 </p>
                 {missing.length > 0 && (
                   <p className="mt-2 text-sm font-semibold text-amber-900">
-                    Still needed before submitting: {missing.join(" and ")}.
+                    Still missing: {missing.join(", ")}.
+                    {canSubmit &&
+                      " You can submit without these, but approval needs a payment slip."}
                   </p>
                 )}
               </div>
@@ -607,16 +709,16 @@ export function TeamDetailDrawer({
                     {editor === key ? "Close" : label}
                   </button>
                 ))}
-                <button
-                  type="button"
-                  disabled={
-                    submittingDraft || editor !== null || missing.length > 0
-                  }
-                  onClick={() => void handleSubmitDraft()}
-                  className={adminPrimaryBtnClass}
-                >
-                  {submittingDraft ? "Submitting..." : "Submit for Captain"}
-                </button>
+                {canSubmit && (
+                  <button
+                    type="button"
+                    disabled={submittingDraft || editor !== null}
+                    onClick={() => void handleSubmitDraft()}
+                    className={adminPrimaryBtnClass}
+                  >
+                    {submittingDraft ? "Submitting..." : "Submit for Captain"}
+                  </button>
+                )}
               </div>
 
               {editor === "info" && (
@@ -651,7 +753,7 @@ export function TeamDetailDrawer({
             </section>
           )}
 
-          {isDraft && !canComplete && (
+          {isDraft && !isAdmin && (
             <p className="rounded-xl border border-amber-300 bg-amber-50/60 p-4 text-sm text-slate">
               The captain has not submitted this team, so it cannot be reviewed
               yet. An admin can complete and submit it.

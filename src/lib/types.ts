@@ -316,6 +316,7 @@ export interface Player {
   isCaptain: boolean;
   isSubstitute: boolean;
   identifierType: IdentifierType;
+  /** Empty when the ID was not given yet. */
   identifierNumber: string;
   createdAt?: string;
   updatedAt?: string;
@@ -348,6 +349,23 @@ export interface PaymentSlip {
   createdAt: string;
 }
 
+export interface TeamDetailChanges {
+  teamName?: string;
+  organizationName?: string;
+  captainName?: string;
+  captainEmail?: string;
+  captainPhone?: string;
+  viceCaptainPhone?: string | null;
+}
+
+/** A captain's edits to a submitted team, waiting for an admin to accept them. */
+export interface PendingTeamChanges {
+  details?: TeamDetailChanges;
+  /** The whole new squad. */
+  players?: Omit<Player, "id" | "teamId">[];
+  requestedAt: string;
+}
+
 export interface Team {
   id: string;
   editionYear: number;
@@ -371,6 +389,7 @@ export interface Team {
   reviewedBy?: string | null;
   reviewedAt?: string | null;
   submittedAt?: string | null;
+  pendingChanges?: PendingTeamChanges | null;
   createdAt: string;
   updatedAt: string;
   players?: Player[];

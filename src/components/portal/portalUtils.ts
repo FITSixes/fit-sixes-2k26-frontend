@@ -7,6 +7,7 @@ import type {
   PlayerRole,
   RegistrationPlan,
   TeamCount,
+  Team,
   TeamStatus,
 } from "@/lib/types";
 
@@ -157,6 +158,12 @@ export interface SquadDraftInput {
   identifierNumber: string;
 }
 
+/** A row the captain has not filled in yet; it is left out when saving. */
+export function isBlankPlayer(player: SquadDraftInput): boolean {
+  return !player.fullName.trim() && !player.identifierNumber.trim();
+}
+
+/** Checks the rows filled in so far. A squad may be incomplete, so only real mistakes are errors. */
 export function validateSquadDraft(
   players: SquadDraftInput[],
   bounds: SquadBounds,
@@ -168,19 +175,18 @@ export function validateSquadDraft(
   captains: number;
 } {
   const errors: string[] = [];
-  const total = players.length;
-  const substitutes = players.filter((p) => p.isSubstitute).length;
+  const filled = players.filter((p) => !isBlankPlayer(p));
+  const total = filled.length;
+  const substitutes = filled.filter((p) => p.isSubstitute).length;
   const playing = total - substitutes;
-  const captains = players.filter((p) => p.isCaptain).length;
+  const captains = filled.filter((p) => p.isCaptain).length;
 
-  if (total < bounds.minPlayers || total > bounds.maxPlayers) {
-    errors.push(
-      `Squad must contain between ${bounds.minPlayers} and ${bounds.maxPlayers} players (currently ${total}).`,
-    );
+  if (total === 0) {
+    errors.push("Enter at least one player before saving the squad.");
   }
-  if (playing !== bounds.playingCount) {
+  if (playing > bounds.playingCount) {
     errors.push(
-      `Squad must have exactly ${bounds.playingCount} playing members (currently ${playing}).`,
+      `Squad can have at most ${bounds.playingCount} playing members (currently ${playing}). Mark the others as substitutes.`,
     );
   }
   if (substitutes > bounds.maxSubstitutes) {
@@ -188,21 +194,18 @@ export function validateSquadDraft(
       `Squad can have at most ${bounds.maxSubstitutes} substitute players (currently ${substitutes}).`,
     );
   }
-  if (captains !== 1) {
-    errors.push(
-      `Exactly 1 player must be designated as team captain (currently ${captains}).`,
-    );
-  }
 
   const seenIds = new Map<string, number>();
   players.forEach((player, idx) => {
+    if (isBlankPlayer(player)) return;
     const rowNum = idx + 1;
-    if (!player.fullName.trim()) {
+    if (player.fullName.trim().length < 2) {
       errors.push(`Player #${rowNum}: Full name is required.`);
     }
     const idNorm = player.identifierNumber.trim().toUpperCase();
-    if (!idNorm) {
-      errors.push(`Player #${rowNum}: NIC / ID number is required.`);
+    if (!idNorm) return;
+    if (idNorm.length < 3) {
+      errors.push(`Player #${rowNum}: NIC / ID number is too short.`);
     } else if (seenIds.has(idNorm)) {
       errors.push(
         `Player #${rowNum}: Identifier "${player.identifierNumber.trim()}" duplicates Player #${seenIds.get(idNorm)}.`,
@@ -215,6 +218,35 @@ export function validateSquadDraft(
   return { errors, total, playing, substitutes, captains };
 }
 
+/** What a team still has to provide. None of it blocks submitting. */
+export function getMissingDetails(team: Team): string[] {
+  const players = team.players ?? [];
+  const playersShort = 6 - players.filter((p) => !p.isSubstitute).length;
+  const noId = players.filter((p) => !p.identifierNumber).length;
+  const slips =
+    team.paymentSlips ?? (team.latestSlip ? [team.latestSlip] : []);
+
+  return [
+    playersShort > 0
+      ? `${playersShort} more playing member${playersShort === 1 ? "" : "s"}`
+      : null,
+    noId > 0 ? `ID numbers for ${noId} player${noId === 1 ? "" : "s"}` : null,
+    players.length > 0 && !players.some((p) => p.isCaptain)
+      ? "a squad captain"
+      : null,
+    slips.some((s) => s.status !== "REJECTED") ? null : "a payment slip",
+  ].filter((item): item is string => item !== null);
+}
+
+/** Submitted teams: a captain's edits wait for an admin to accept them. */
+export function editsNeedApproval(status: TeamStatus): boolean {
+  return (
+    status === "PENDING_VERIFICATION" ||
+    status === "WAITLISTED" ||
+    status === "APPROVED"
+  );
+}
+
 export function isSquadEditable(
   status: TeamStatus,
   squadLockAt: string | null | undefined,
@@ -222,7 +254,7 @@ export function isSquadEditable(
   if (status === "DRAFT" || status === "CHANGES_REQUESTED") {
     return true;
   }
-  if (status === "APPROVED") {
+  if (editsNeedApproval(status)) {
     if (!squadLockAt) return true;
     const lockMs = new Date(squadLockAt).getTime();
     if (Number.isNaN(lockMs)) return true;
@@ -329,14 +361,6 @@ export function mapPortalApiError(
             code: error.code,
             message:
               "The number of men's and women's teams does not match the selected plan.",
-            details,
-          };
-        }
-        if (error.details?.some((d) => d.issue === "PLAN_PAYMENT_INCOMPLETE")) {
-          return {
-            code: error.code,
-            message:
-              "Your payment slips don't yet cover the full plan price. Upload a slip for the full amount due before submitting.",
             details,
           };
         }
