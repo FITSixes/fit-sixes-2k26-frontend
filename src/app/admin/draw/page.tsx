@@ -5,10 +5,10 @@ import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { prefersReducedMotion } from "@/lib/hooks";
 import type {
-  DivisionCode,
   DrawMatch,
   DrawState,
   DrawTeam,
+  WinnerDivisionCode,
 } from "@/lib/types";
 import {
   ErrorBanner,
@@ -20,9 +20,10 @@ import {
 } from "@/components/admin/AdminUi";
 import { DrawWheel, restingAngle } from "@/components/admin/DrawWheel";
 import {
-  DIVISION_OPTIONS,
+  WINNER_DIVISION_OPTIONS,
   formatDivisionLabel,
   getErrorMessage,
+  toWinnerDivision,
 } from "@/components/admin/admin-utils";
 
 const SPIN_MS = 6000;
@@ -34,7 +35,8 @@ export default function AdminDrawPage() {
 
   const [draw, setDraw] = useState<DrawState | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [division, setDivision] = useState<DivisionCode>("MENS_INDUSTRY");
+  // Company and university teams are drawn together.
+  const [category, setCategory] = useState<WinnerDivisionCode>("MENS");
   const [teamId, setTeamId] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -69,15 +71,16 @@ export default function AdminDrawPage() {
     return <ErrorBanner message="Only admins can run the team draw." />;
   }
 
-  const inDivision = (draw?.undrawnTeams ?? []).filter(
-    (team) => team.division === division,
+  const undrawn = (draw?.undrawnTeams ?? []).filter(
+    (team) => toWinnerDivision(team.division) === category,
   );
   const matches = (draw?.matches ?? []).filter(
-    (match) => match.division === division,
+    (match) => toWinnerDivision(match.division) === category,
   );
-  const selectedTeam = inDivision.find((team) => team.id === teamId);
-  const opponents = wheelTeams ?? inDivision.filter((t) => t.id !== teamId);
-  const isFinished = draw !== null && inDivision.length < 2 && !wheelTeams;
+  const selectedTeam = undrawn.find((team) => team.id === teamId);
+  const opponents = wheelTeams ?? undrawn.filter((t) => t.id !== teamId);
+  const label = formatDivisionLabel(category).toLowerCase();
+  const isFinished = draw !== null && undrawn.length < 2 && !wheelTeams;
 
   const clearResult = () => {
     setResult(null);
@@ -149,8 +152,9 @@ export default function AdminDrawPage() {
       <div>
         <h1 className="big text-4xl text-text sm:text-5xl">Team Draw</h1>
         <p className="mt-1 text-sm text-slate">
-          Choose a team, then spin the wheel to draw its opponent. Only approved
-          teams in the same division are on the wheel, and each result is saved.
+          Choose a team, then spin the wheel to draw its opponent. Approved
+          company and university teams are drawn together, and each result is
+          saved.
         </p>
       </div>
 
@@ -163,20 +167,20 @@ export default function AdminDrawPage() {
           <section className="space-y-5 rounded-2xl border border-azure/15 bg-white p-5 shadow-xs sm:p-6">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor="draw-division" className={adminLabelClass}>
-                  Division
+                <label htmlFor="draw-category" className={adminLabelClass}>
+                  Draw
                 </label>
                 <select
-                  id="draw-division"
-                  value={division}
+                  id="draw-category"
+                  value={category}
                   disabled={busy || spinning}
                   onChange={(event) => {
                     clearResult();
-                    setDivision(event.target.value as DivisionCode);
+                    setCategory(event.target.value as WinnerDivisionCode);
                   }}
                   className={adminInputClass}
                 >
-                  {DIVISION_OPTIONS.map((option) => (
+                  {WINNER_DIVISION_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>
@@ -191,13 +195,13 @@ export default function AdminDrawPage() {
                   id="draw-team"
                   value={teamId}
                   disabled={
-                    busy || spinning || result !== null || inDivision.length < 2
+                    busy || spinning || result !== null || undrawn.length < 2
                   }
                   onChange={(event) => setTeamId(event.target.value)}
                   className={adminInputClass}
                 >
                   <option value="">Choose a team...</option>
-                  {(result ? [result.teamA] : inDivision).map((team) => (
+                  {(result ? [result.teamA] : undrawn).map((team) => (
                     <option key={team.id} value={team.id}>
                       {team.teamName} ({team.organizationName})
                     </option>
@@ -209,9 +213,9 @@ export default function AdminDrawPage() {
             {isFinished ? (
               <p className="rounded-xl bg-pale px-4 py-10 text-center text-sm text-text">
                 {matches.length === 0
-                  ? `${formatDivisionLabel(division)} needs at least two approved teams for a draw.`
-                  : inDivision[0]
-                    ? `The draw is finished. ${inDivision[0].teamName} has no opponent left.`
+                  ? `The ${label} draw needs at least two approved teams.`
+                  : undrawn[0]
+                    ? `The draw is finished. ${undrawn[0].teamName} has no opponent left.`
                     : "The draw is finished. Every team has an opponent."}
               </p>
             ) : (
@@ -283,8 +287,8 @@ export default function AdminDrawPage() {
                   disabled={busy || spinning}
                   onClick={() =>
                     void remove(
-                      `?division=${division}`,
-                      `Clear all ${matches.length} drawn matches in ${formatDivisionLabel(division)}? This cannot be undone.`,
+                      `?category=${category}`,
+                      `Clear all ${matches.length} drawn matches in the ${label} draw? This cannot be undone.`,
                     )
                   }
                   className="text-xs font-semibold text-rose-700 underline hover:text-rose-950 disabled:opacity-50"
@@ -294,8 +298,8 @@ export default function AdminDrawPage() {
               )}
             </div>
             <p className="mt-1 text-xs text-slate">
-              {formatDivisionLabel(division)} · {inDivision.length} team
-              {inDivision.length === 1 ? "" : "s"} still to draw
+              {formatDivisionLabel(category)} draw · {undrawn.length} team
+              {undrawn.length === 1 ? "" : "s"} still to draw
             </p>
 
             {matches.length === 0 ? (
