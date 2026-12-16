@@ -349,6 +349,26 @@ export interface PaymentSlip {
   createdAt: string;
 }
 
+export type DrawTeam = Pick<
+  Team,
+  "id" | "teamName" | "organizationName" | "division"
+>;
+
+/** Two teams drawn against each other with the admin draw wheel. */
+export interface DrawMatch {
+  id: string;
+  division: DivisionCode;
+  teamA: DrawTeam;
+  teamB: DrawTeam;
+  createdAt: string;
+}
+
+export interface DrawState {
+  /** Approved teams that have no opponent yet. */
+  undrawnTeams: DrawTeam[];
+  matches: DrawMatch[];
+}
+
 export interface TeamDetailChanges {
   teamName?: string;
   organizationName?: string;
