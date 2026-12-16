@@ -364,8 +364,8 @@ export interface DrawMatch {
 }
 
 export interface DrawState {
-  /** Approved teams that have no opponent yet. */
-  undrawnTeams: DrawTeam[];
+  /** Approved teams that have no opponent yet, each with the teams it can draw now. */
+  undrawnTeams: (DrawTeam & { opponentIds: string[] })[];
   matches: DrawMatch[];
 }
 
