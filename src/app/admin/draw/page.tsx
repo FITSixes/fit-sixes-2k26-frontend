@@ -78,9 +78,15 @@ export default function AdminDrawPage() {
     (match) => toWinnerDivision(match.division) === category,
   );
   const selectedTeam = undrawn.find((team) => team.id === teamId);
-  const opponents = wheelTeams ?? undrawn.filter((t) => t.id !== teamId);
+  const opponents: DrawTeam[] =
+    wheelTeams ??
+    (selectedTeam
+      ? undrawn.filter((team) => selectedTeam.opponentIds.includes(team.id))
+      : undrawn);
   const label = formatDivisionLabel(category).toLowerCase();
-  const isFinished = draw !== null && undrawn.length < 2 && !wheelTeams;
+  // Also finished when only teams of one company are left.
+  const canDraw = undrawn.some((team) => team.opponentIds.length > 0);
+  const isFinished = draw !== null && !canDraw && !wheelTeams;
 
   const clearResult = () => {
     setResult(null);
@@ -153,8 +159,8 @@ export default function AdminDrawPage() {
         <h1 className="big text-4xl text-text sm:text-5xl">Team Draw</h1>
         <p className="mt-1 text-sm text-slate">
           Choose a team, then spin the wheel to draw its opponent. Approved
-          company and university teams are drawn together, and each result is
-          saved.
+          company and university teams are drawn together, but two teams from one
+          company never meet. Each result is saved.
         </p>
       </div>
 
@@ -195,7 +201,7 @@ export default function AdminDrawPage() {
                   id="draw-team"
                   value={teamId}
                   disabled={
-                    busy || spinning || result !== null || undrawn.length < 2
+                    busy || spinning || result !== null || !canDraw
                   }
                   onChange={(event) => setTeamId(event.target.value)}
                   className={adminInputClass}
@@ -213,9 +219,9 @@ export default function AdminDrawPage() {
             {isFinished ? (
               <p className="rounded-xl bg-pale px-4 py-10 text-center text-sm text-text">
                 {matches.length === 0
-                  ? `The ${label} draw needs at least two approved teams.`
-                  : undrawn[0]
-                    ? `The draw is finished. ${undrawn[0].teamName} has no opponent left.`
+                  ? `The ${label} draw needs approved teams from at least two companies or universities.`
+                  : undrawn.length > 0
+                    ? `The draw is finished. Left without an opponent: ${undrawn.map((team) => team.teamName).join(", ")}.`
                     : "The draw is finished. Every team has an opponent."}
               </p>
             ) : (
