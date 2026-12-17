@@ -369,6 +369,20 @@ export interface DrawState {
   matches: DrawMatch[];
 }
 
+/** A place (A1 to D8) in the men's knockout draw. */
+export interface DrawnPlace {
+  place: string;
+  team: DrawTeam;
+}
+
+export interface GroupDrawState {
+  /** Approved teams without a place, each with the places the wheel can give it now. */
+  undrawnTeams: (DrawTeam & { places: string[] })[];
+  drawn: DrawnPlace[];
+  /** Places still waiting for a team. Any other empty place is a bye. */
+  openPlaces: string[];
+}
+
 export interface TeamDetailChanges {
   teamName?: string;
   organizationName?: string;
