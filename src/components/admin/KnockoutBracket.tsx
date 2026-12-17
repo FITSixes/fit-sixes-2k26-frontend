@@ -25,7 +25,18 @@ export const opponentPlace = (place: string) => {
   return `${groupOf(place)}${position % 2 === 0 ? position - 1 : position + 1}`;
 };
 
+/** The two positions of each first match in a group. */
+const MATCH_PLACES = [1, 3, 5, 7].map((position) => [
+  position,
+  position + 1,
+]);
+
 type Side = { place: string; team?: DrawTeam; isBye: boolean };
+
+function getSide(state: GroupDrawState, place: string): Side {
+  const team = state.drawn.find((entry) => entry.place === place)?.team;
+  return { place, team, isBye: !team && !state.openPlaces.includes(place) };
+}
 
 /**
  * Who comes out of a match: null when both sides are empty, and already known when only one is.
@@ -52,14 +63,14 @@ function LaterMatch({
   second: ReactNode;
 }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-azure/20 bg-white text-sm">
-      <p className="bg-pale px-2.5 py-1 text-xs font-semibold text-slate">
+    <div className="overflow-hidden rounded-lg border border-azure/20 bg-white text-xs @min-[540px]/group:text-sm">
+      <p className="bg-pale px-2 py-0.5 text-xs font-semibold text-slate">
         Match {match}
       </p>
-      <p className="border-b border-azure/10 px-2.5 py-1.5 leading-tight font-semibold break-words text-text">
+      <p className="border-b border-azure/10 px-1.5 py-1.5 leading-tight font-semibold break-words text-text">
         {first ?? <Muted>{NO_OPPONENT}</Muted>}
       </p>
-      <p className="px-2.5 py-1.5 leading-tight font-semibold break-words text-text">
+      <p className="px-1.5 py-1.5 leading-tight font-semibold break-words text-text">
         {second ?? <Muted>{NO_OPPONENT}</Muted>}
       </p>
     </div>
@@ -69,24 +80,25 @@ function LaterMatch({
 /** The lines that join two matches to the next one. */
 function Connector() {
   return (
-    <div aria-hidden="true" className="relative hidden h-full sm:block">
+    <div aria-hidden="true" className="relative hidden h-full @min-[400px]/group:block">
       <div className="absolute top-1/4 bottom-1/4 left-0 w-1/2 rounded-r border-y-2 border-r-2 border-azure/35" />
       <div className="absolute top-1/2 left-1/2 w-1/2 border-t-2 border-azure/35" />
     </div>
   );
 }
 
+// The sizes follow the width of the group's card, which is narrower beside the wheel.
 const MATCH_ROWS = [
-  "sm:row-start-2",
-  "sm:row-start-3",
-  "sm:row-start-4",
-  "sm:row-start-5",
+  "@min-[400px]/group:row-start-2",
+  "@min-[400px]/group:row-start-3",
+  "@min-[400px]/group:row-start-4",
+  "@min-[400px]/group:row-start-5",
 ];
 
-const roundLabel = "mb-2 text-sm font-bold text-text sm:mb-0";
+const roundLabel = "text-sm font-bold text-text";
 
-/** The men's 32-place knockout: 4 group brackets, 2 semi finals and the final. */
-export function KnockoutBracket({
+/** The men's 32-place knockout up to the 4 group winners. */
+export function KnockoutGroups({
   state,
   highlightPlace,
   disabled,
@@ -97,18 +109,11 @@ export function KnockoutBracket({
   disabled: boolean;
   onUndo: (team: DrawTeam, place: string) => void;
 }) {
-  const teamAt = new Map(state.drawn.map((entry) => [entry.place, entry.team]));
-  const getSide = (place: string): Side => ({
-    place,
-    team: teamAt.get(place),
-    isBye: !teamAt.has(place) && !state.openPlaces.includes(place),
-  });
-
   const renderSide = ({ place, team, isBye }: Side) => (
     <div
       key={place}
-      className={`flex min-h-8 items-center gap-2 px-2 py-1 text-sm transition-colors not-last:border-b not-last:border-azure/10 ${
-        place === highlightPlace ? "bg-amber-200" : ""
+      className={`flex min-h-7 items-center gap-2 px-1.5 py-0.5 text-xs transition-colors @min-[540px]/group:text-sm not-last:border-b not-last:border-azure/10 ${
+        place === highlightPlace ? "bg-amber-300" : ""
       }`}
     >
       <span
@@ -130,7 +135,7 @@ export function KnockoutBracket({
             onClick={() => onUndo(team, place)}
             aria-label={`Undo ${team.teamName} in ${place}`}
             title="Undo"
-            className="grid size-6 shrink-0 place-items-center rounded text-lg leading-none text-slate hover:bg-rose-100 hover:text-rose-700 disabled:opacity-40"
+            className="grid size-5 shrink-0 place-items-center rounded text-lg leading-none text-slate hover:bg-rose-100 hover:text-rose-700 disabled:opacity-40"
           >
             &times;
           </button>
@@ -143,10 +148,9 @@ export function KnockoutBracket({
 
   const renderGroup = (code: GroupCode) => {
     const { ground, color } = GROUPS[code];
-    const matches = [1, 3, 5, 7].map((position) => [
-      getSide(`${code}${position}`),
-      getSide(`${code}${position + 1}`),
-    ]);
+    const matches = MATCH_PLACES.map((positions) =>
+      positions.map((position) => getSide(state, `${code}${position}`)),
+    );
     const drawnCount = matches.flat().filter((side) => side.team).length;
     const semiFinalists = matches.map((sides, index) => {
       const [first, second] = sides.map(({ place, team, isBye }) =>
@@ -163,13 +167,13 @@ export function KnockoutBracket({
       <section
         key={code}
         aria-label={`Group ${code}`}
-        className="overflow-hidden rounded-2xl border border-azure/15 bg-white shadow-sm"
+        className="@container/group overflow-hidden rounded-2xl bg-white"
       >
         <header
-          className="flex items-center justify-between gap-3 px-5 py-3 text-white"
+          className="flex items-center justify-between gap-3 px-4 py-2 text-white"
           style={{ background: color }}
         >
-          <h3 className="big text-2xl">
+          <h3 className="big text-xl @min-[540px]/group:text-2xl">
             Ground {ground} – Group {code}
           </h3>
           <span className="text-sm font-semibold">
@@ -178,40 +182,40 @@ export function KnockoutBracket({
         </header>
 
         {/* Rounds side by side with joining lines; under each other on a phone. */}
-        <div className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1.5fr)_20px_minmax(0,1.1fr)_20px_minmax(0,1.1fr)] sm:grid-rows-[auto_repeat(4,minmax(0,1fr))] sm:gap-x-0 sm:gap-y-2.5">
-          <h4 className={`${roundLabel} sm:col-start-1 sm:row-start-1`}>
+        <div className="grid gap-3 p-3 @min-[400px]/group:grid-cols-[minmax(0,1.45fr)_12px_minmax(0,1fr)_12px_minmax(0,1fr)] @min-[400px]/group:grid-rows-[auto_repeat(4,minmax(0,1fr))] @min-[400px]/group:gap-x-0 @min-[400px]/group:gap-y-2">
+          <h4 className={`${roundLabel} @min-[400px]/group:col-start-1 @min-[400px]/group:row-start-1`}>
             Quarter Finals
           </h4>
           {matches.map((sides, index) => (
             <div
               key={index}
-              className={`self-center overflow-hidden rounded-lg border border-azure/20 bg-white sm:col-start-1 ${MATCH_ROWS[index]}`}
+              className={`self-center overflow-hidden rounded-lg border border-azure/20 bg-white @min-[400px]/group:col-start-1 ${MATCH_ROWS[index]}`}
             >
-              <p className="bg-pale px-2.5 py-0.5 text-xs font-semibold text-slate">
+              <p className="bg-pale px-2 py-px text-xs font-semibold text-slate">
                 Match {index + 1}
               </p>
               {sides.map(renderSide)}
             </div>
           ))}
 
-          <div className="sm:col-start-2 sm:row-span-2 sm:row-start-2">
+          <div className="@min-[400px]/group:col-start-2 @min-[400px]/group:row-span-2 @min-[400px]/group:row-start-2">
             <Connector />
           </div>
-          <div className="sm:col-start-2 sm:row-span-2 sm:row-start-4">
+          <div className="@min-[400px]/group:col-start-2 @min-[400px]/group:row-span-2 @min-[400px]/group:row-start-4">
             <Connector />
           </div>
 
-          <h4 className={`${roundLabel} sm:col-start-3 sm:row-start-1`}>
+          <h4 className={`${roundLabel} @min-[400px]/group:col-start-3 @min-[400px]/group:row-start-1`}>
             Semi Finals
           </h4>
-          <div className="self-center sm:col-start-3 sm:row-span-2 sm:row-start-2">
+          <div className="self-center @min-[400px]/group:col-start-3 @min-[400px]/group:row-span-2 @min-[400px]/group:row-start-2">
             <LaterMatch
               match={5}
               first={semiFinalists[0]}
               second={semiFinalists[1]}
             />
           </div>
-          <div className="self-center sm:col-start-3 sm:row-span-2 sm:row-start-4">
+          <div className="self-center @min-[400px]/group:col-start-3 @min-[400px]/group:row-span-2 @min-[400px]/group:row-start-4">
             <LaterMatch
               match={6}
               first={semiFinalists[2]}
@@ -219,21 +223,21 @@ export function KnockoutBracket({
             />
           </div>
 
-          <div className="sm:col-start-4 sm:row-span-4 sm:row-start-2">
+          <div className="@min-[400px]/group:col-start-4 @min-[400px]/group:row-span-4 @min-[400px]/group:row-start-2">
             <Connector />
           </div>
 
-          <h4 className={`${roundLabel} sm:col-start-5 sm:row-start-1`}>
+          <h4 className={`${roundLabel} @min-[400px]/group:col-start-5 @min-[400px]/group:row-start-1`}>
             Group Final
           </h4>
-          <div className="relative self-center sm:col-start-5 sm:row-span-4 sm:row-start-2">
+          <div className="relative self-center @min-[400px]/group:col-start-5 @min-[400px]/group:row-span-4 @min-[400px]/group:row-start-2">
             <LaterMatch
               match={7}
               first={finalists[0]}
               second={finalists[1]}
             />
             <p
-              className="mt-3 rounded-lg px-2 py-1.5 text-center text-sm font-bold text-white sm:absolute sm:inset-x-0 sm:top-full"
+              className="mt-2 rounded-lg px-1 py-1.5 text-center text-xs @min-[540px]/group:text-sm font-bold text-white @min-[400px]/group:absolute @min-[400px]/group:inset-x-0 @min-[400px]/group:top-full"
               style={{ background: color }}
             >
               Group {code} Winner
@@ -244,6 +248,17 @@ export function KnockoutBracket({
     );
   };
 
+  return (
+    <div className="@container">
+      <div className="grid gap-4 @min-[820px]:grid-cols-2">
+        {(Object.keys(GROUPS) as GroupCode[]).map(renderGroup)}
+      </div>
+    </div>
+  );
+}
+
+/** The group winners' semi finals and the final. */
+export function KnockoutFinals() {
   const semiFinal = (number: number, groups: GroupCode[]) => (
     <div className="flex-1 rounded-xl border border-white/20 bg-white/8 p-4 text-center">
       <p className="big text-2xl">Semi Final {number}</p>
@@ -264,22 +279,16 @@ export function KnockoutBracket({
   );
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-5 xl:grid-cols-2">
-        {(Object.keys(GROUPS) as GroupCode[]).map(renderGroup)}
+    <section
+      aria-label="Semi finals and final"
+      className="flex flex-col items-stretch gap-4 rounded-3xl bg-night bg-[radial-gradient(circle_at_50%_0%,#0c5fa8_0%,#072a52_45%,#04162e_85%)] p-6 text-white lg:flex-row lg:items-center"
+    >
+      {semiFinal(1, ["A", "B"])}
+      <div className="order-last rounded-2xl bg-[linear-gradient(135deg,#fde68a,#f0b429_50%,#fcd34d)] px-10 py-6 text-center text-night lg:order-none">
+        <p className="big text-5xl">Final</p>
+        <p className="mt-2 text-sm font-semibold">SF1 Winner vs SF2 Winner</p>
       </div>
-
-      <section
-        aria-label="Semi finals and final"
-        className="flex flex-col items-stretch gap-4 rounded-3xl bg-night bg-[radial-gradient(circle_at_50%_0%,#0c5fa8_0%,#072a52_45%,#04162e_85%)] p-6 text-white lg:flex-row lg:items-center"
-      >
-        {semiFinal(1, ["A", "B"])}
-        <div className="order-last rounded-2xl bg-[linear-gradient(135deg,#fde68a,#f0b429_50%,#fcd34d)] px-10 py-6 text-center text-night lg:order-none">
-          <p className="big text-5xl">Final</p>
-          <p className="mt-2 text-sm font-semibold">SF1 Winner vs SF2 Winner</p>
-        </div>
-        {semiFinal(2, ["C", "D"])}
-      </section>
-    </div>
+      {semiFinal(2, ["C", "D"])}
+    </section>
   );
 }
