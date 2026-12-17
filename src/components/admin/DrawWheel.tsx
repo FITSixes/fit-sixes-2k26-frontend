@@ -67,6 +67,8 @@ export function useWheelSpin() {
   };
 }
 
+export type WheelSpin = ReturnType<typeof useWheelSpin>;
+
 export function DrawWheel({
   items,
   rotation,
@@ -86,7 +88,7 @@ export function DrawWheel({
   const maxChars = 22;
 
   return (
-    <div className="relative mx-auto w-full max-w-[540px]">
+    <div className="relative mx-auto w-full max-w-[540px] in-[:fullscreen]:max-w-[80vh]">
       <div
         aria-hidden="true"
         className="absolute top-0 left-1/2 z-10 h-0 w-0 -translate-x-1/2 border-x-[16px] border-t-[34px] border-x-transparent border-t-amber-400 drop-shadow"
