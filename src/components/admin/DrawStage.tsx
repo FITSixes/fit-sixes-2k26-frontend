@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { DrawTeam } from "@/lib/types";
 import {
   DrawWheel,
-  type WheelItem,
   type WheelSpin,
 } from "@/components/admin/DrawWheel";
 
@@ -34,7 +33,7 @@ export function DrawStage({
   teams: DrawTeam[];
   selectedId: string;
   onSelect: (teamId: string) => void;
-  wheelItems: WheelItem[];
+  wheelItems: { id: string; label: string }[];
   wheel: WheelSpin;
   winnerId: string | null;
   busy: boolean;
@@ -84,8 +83,13 @@ export function DrawStage({
         </button>
       </header>
 
-      <div className="grid flex-1 items-center gap-8 lg:grid-cols-2">
-        <DrawWheel items={wheelItems} wheel={wheel} winnerId={winnerId} />
+      <div className="grid flex-1 items-center gap-5 min-[560px]:grid-cols-2 lg:gap-8">
+        <DrawWheel
+          items={wheelItems}
+          rotation={wheel.rotation}
+          spinMs={wheel.spinMs}
+          winnerId={winnerId}
+        />
 
         <div aria-live="polite" className="min-w-0">
           {result ? (
@@ -123,7 +127,7 @@ export function DrawStage({
                 <legend className="mb-3 text-lg font-semibold">
                   Choose a team
                 </legend>
-                <div className="grid max-h-[440px] scheme-dark grid-cols-1 gap-2 overflow-y-auto p-1 min-[420px]:grid-cols-2 in-[:fullscreen]:max-h-[62vh]">
+                <div className="grid max-h-[440px] scheme-dark grid-cols-1 gap-2 overflow-y-auto p-1 lg:grid-cols-2 in-[:fullscreen]:max-h-[62vh]">
                   {teams.map((team) => {
                     const isSelected = team.id === selectedId;
                     return (
@@ -163,7 +167,7 @@ export function DrawStage({
                 type="button"
                 onClick={handleSpin}
                 disabled={!selectedTeam || locked}
-                className={`${goldButton} w-full`}
+                className={`${goldButton} w-full max-lg:px-4 max-lg:text-xl`}
               >
                 {selectedTeam
                   ? `Spin for ${selectedTeam.teamName}`

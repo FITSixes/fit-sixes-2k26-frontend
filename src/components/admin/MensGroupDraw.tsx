@@ -171,14 +171,7 @@ export function MensGroupDraw() {
           teams={undrawnTeams}
           selectedId={teamId}
           onSelect={setTeamId}
-          wheelItems={places.map((place, index) => {
-            const { color, altColor } = GROUPS[groupOf(place)];
-            return {
-              id: place,
-              label: place,
-              color: index % 2 === 0 ? color : altColor,
-            };
-          })}
+          wheelItems={places.map((place) => ({ id: place, label: place }))}
           wheel={wheel}
           winnerId={result?.place ?? null}
           busy={busy}

@@ -3,15 +3,15 @@ import type { DrawTeam, GroupDrawState } from "@/lib/types";
 
 export type GroupCode = "A" | "B" | "C" | "D";
 
-/** Each group has one color, used on the wheel, in the result and in the bracket. */
+/** Each group has one color, used in the result and in the bracket. */
 export const GROUPS: Record<
   GroupCode,
-  { ground: number; color: string; altColor: string }
+  { ground: number; color: string }
 > = {
-  A: { ground: 1, color: "#0f66b3", altColor: "#1272c6" },
-  B: { ground: 2, color: "#0a7048", altColor: "#0c7d51" },
-  C: { ground: 3, color: "#b82441", altColor: "#cb2c4b" },
-  D: { ground: 4, color: "#6a3bc0", altColor: "#7746d0" },
+  A: { ground: 1, color: "#0f66b3" },
+  B: { ground: 2, color: "#0a7048" },
+  C: { ground: 3, color: "#b82441" },
+  D: { ground: 4, color: "#6a3bc0" },
 };
 
 export const groupOf = (place: string) => place.charAt(0) as GroupCode;

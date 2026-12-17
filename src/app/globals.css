@@ -29,7 +29,6 @@
   --animate-sway: sway 9s ease-in-out infinite alternate;
   --animate-breathe: breathe 4.5s ease-in-out infinite alternate;
 
-  --animate-bulb: bulb 0.5s steps(1) infinite;
   --animate-reveal: reveal 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) both;
 
   --ease-card: cubic-bezier(0.2, 0.9, 0.2, 1);
@@ -62,11 +61,6 @@
     }
     to {
       transform: rotate(var(--b));
-    }
-  }
-  @keyframes bulb {
-    50% {
-      opacity: 0.25;
     }
   }
   @keyframes reveal {
