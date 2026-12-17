@@ -1,4 +1,7 @@
-import type { DrawTeam } from "@/lib/types";
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { prefersReducedMotion } from "@/lib/hooks";
 
 const SIZE = 500;
 const CENTER = SIZE / 2;
@@ -20,26 +23,66 @@ function slicePath(start: number, end: number): string {
   return `M ${CENTER} ${CENTER} L ${pointAt(start, RADIUS)} A ${RADIUS} ${RADIUS} 0 ${largeArc} 1 ${pointAt(end, RADIUS)} Z`;
 }
 
+const SPIN_MS = 6000;
+const FULL_TURNS = 6;
+
 /** Degrees the wheel must end on (within one turn) for a slice's middle to sit under the pointer. */
-export function restingAngle(index: number, count: number): number {
+function restingAngle(index: number, count: number): number {
   const slice = 360 / count;
   return (360 - (index + 0.5) * slice) % 360;
 }
 
+/** Turns the wheel to a known slice, and reports when it has stopped. */
+export function useWheelSpin() {
+  const [rotation, setRotation] = useState(0);
+  const [spinMs, setSpinMs] = useState(0);
+  const [spinning, setSpinning] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  return {
+    rotation,
+    spinMs,
+    spinning,
+    spinTo(index: number, count: number, onStop: () => void) {
+      const duration = prefersReducedMotion() ? 0 : SPIN_MS;
+      setSpinning(true);
+      setSpinMs(duration);
+      setRotation(FULL_TURNS * 360 + restingAngle(index, count));
+      timer.current = setTimeout(() => {
+        setSpinning(false);
+        onStop();
+      }, duration);
+    },
+    reset() {
+      setSpinMs(0);
+      setRotation(0);
+    },
+  };
+}
+
 export function DrawWheel({
-  teams,
+  items,
   rotation,
   spinMs,
   winnerId,
 }: {
-  teams: DrawTeam[];
+  items: { id: string; label: string }[];
   rotation: number;
   /** How long the current turn takes; 0 to jump straight there. */
   spinMs: number;
   winnerId: string | null;
 }) {
-  const slice = teams.length > 0 ? 360 / teams.length : 360;
-  const fontSize = Math.max(9, Math.min(15, slice * 0.9));
+  const slice = items.length > 0 ? 360 / items.length : 360;
+  // Short labels, such as places, have room for a bigger font than team names.
+  const maxFont = items.every((item) => item.label.length <= 3) ? 30 : 15;
+  const fontSize = Math.max(9, Math.min(maxFont, slice * (maxFont / 15) * 0.9));
   const maxChars = 22;
 
   return (
@@ -51,7 +94,7 @@ export function DrawWheel({
       <svg
         viewBox={`0 0 ${SIZE} ${SIZE}`}
         role="img"
-        aria-label={`Draw wheel with ${teams.length} team${teams.length === 1 ? "" : "s"}`}
+        aria-label={`Draw wheel: ${items.map((item) => item.label).join(", ")}`}
         className="w-full pt-3"
       >
         <g
@@ -63,28 +106,28 @@ export function DrawWheel({
           }}
         >
           <circle cx={CENTER} cy={CENTER} r={RADIUS + 8} fill="#04162e" />
-          {teams.length === 0 && (
+          {items.length === 0 && (
             <circle cx={CENTER} cy={CENTER} r={RADIUS} fill="#bfe9ff" />
           )}
-          {teams.map((team, index) => {
+          {items.map((item, index) => {
             const isOddLast =
-              teams.length > 1 &&
-              teams.length % 2 === 1 &&
-              index === teams.length - 1;
+              items.length > 1 &&
+              items.length % 2 === 1 &&
+              index === items.length - 1;
             const fill =
-              team.id === winnerId
+              item.id === winnerId
                 ? "#fbbf24"
                 : isOddLast
                   ? ODD_LAST_COLOR
                   : COLORS[index % 2];
             const name =
-              team.teamName.length > maxChars
-                ? `${team.teamName.slice(0, maxChars - 1)}…`
-                : team.teamName;
+              item.label.length > maxChars
+                ? `${item.label.slice(0, maxChars - 1)}…`
+                : item.label;
 
             return (
-              <g key={team.id}>
-                {teams.length === 1 ? (
+              <g key={item.id}>
+                {items.length === 1 ? (
                   <circle cx={CENTER} cy={CENTER} r={RADIUS} fill={fill} />
                 ) : (
                   <path
@@ -103,7 +146,7 @@ export function DrawWheel({
                   dominantBaseline="central"
                   fontSize={fontSize}
                   fontWeight={700}
-                  fill={team.id === winnerId ? "#04162e" : "#ffffff"}
+                  fill={item.id === winnerId ? "#04162e" : "#ffffff"}
                 >
                   {name}
                 </text>
