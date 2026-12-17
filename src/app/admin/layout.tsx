@@ -16,6 +16,7 @@ interface NavItem {
 const ADMIN_NAV_ITEMS: NavItem[] = [
   { href: "/admin", label: "Overview", exact: true },
   { href: "/admin/teams", label: "Team Reviews" },
+  { href: "/admin/add-team", label: "Add Team", adminOnly: true },
   { href: "/admin/draw", label: "Team Draw", adminOnly: true },
   { href: "/admin/cms", label: "CMS & Announcements" },
   { href: "/admin/config", label: "Event Config", adminOnly: true },

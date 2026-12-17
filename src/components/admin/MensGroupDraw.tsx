@@ -52,7 +52,7 @@ function PlaceResult({
             ? `vs ${opponent.teamName}`
             : draw.openPlaces.includes(otherPlace)
               ? `vs ${otherPlace}, not drawn yet`
-              : "Bye: straight to the group semi final"}
+              : "No opponent in the first match (bye)"}
         </p>
       </div>
     </div>
@@ -189,7 +189,7 @@ export function MensGroupDraw() {
           </h2>
           <p className="text-sm text-slate">
             {total > 0 && total < 32
-              ? `There are ${total} teams for 32 places, so ${32 - total} places are empty. A team drawn against an empty place has a bye: it goes straight to the group semi final.`
+              ? `There are ${total} teams for 32 places, so the last places of the groups stay empty (${32 - total} byes). Each team you add and approve fills one.`
               : progress}
           </p>
         </div>
