@@ -6,12 +6,9 @@ import type { DrawMatch, DrawState, DrawTeam } from "@/lib/types";
 import {
   ErrorBanner,
   LoadingState,
-  adminInputClass,
-  adminLabelClass,
-  adminPrimaryBtnClass,
-  adminSecondaryBtnClass,
 } from "@/components/admin/AdminUi";
-import { DrawWheel, useWheelSpin } from "@/components/admin/DrawWheel";
+import { DrawStage } from "@/components/admin/DrawStage";
+import { useWheelSpin } from "@/components/admin/DrawWheel";
 import {
   getErrorMessage,
   toWinnerDivision,
@@ -27,7 +24,7 @@ export function WomensDraw() {
   // While a result is on screen the wheel keeps the teams it was spun with.
   const [wheelTeams, setWheelTeams] = useState<DrawTeam[] | null>(null);
   const [result, setResult] = useState<DrawMatch | null>(null);
-  const { rotation, spinMs, spinning, spinTo, reset } = useWheelSpin();
+  const wheel = useWheelSpin();
 
   const load = useCallback(async () => {
     try {
@@ -57,15 +54,17 @@ export function WomensDraw() {
   const canDraw = undrawn.some((team) => team.opponentIds.length > 0);
   const isFinished = draw !== null && !canDraw && !wheelTeams;
 
+  const locked = busy || wheel.spinning;
+
   const clearResult = () => {
     setResult(null);
     setWheelTeams(null);
     setTeamId("");
-    reset();
+    wheel.reset();
   };
 
   const handleSpin = async () => {
-    if (!selectedTeam || opponents.length === 0 || busy || spinning) return;
+    if (!selectedTeam || opponents.length === 0 || locked) return;
     setBusy(true);
     setError(null);
     try {
@@ -81,7 +80,7 @@ export function WomensDraw() {
       const index = onWheel.findIndex((team) => team.id === match.teamB.id);
 
       setWheelTeams(onWheel);
-      spinTo(index, onWheel.length, () => {
+      wheel.spinTo(index, onWheel.length, () => {
         setResult(match);
         void load();
       });
@@ -123,98 +122,43 @@ export function WomensDraw() {
       {!draw && !error && <LoadingState label="Loading teams..." />}
 
       {draw && (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-          <section className="space-y-5 rounded-2xl border border-azure/15 bg-white p-5 shadow-xs sm:p-6">
-            <div>
-              <label htmlFor="draw-team" className={adminLabelClass}>
-                Team
-              </label>
-              <select
-                id="draw-team"
-                value={teamId}
-                disabled={
-                  busy || spinning || result !== null || !canDraw
-                }
-                onChange={(event) => setTeamId(event.target.value)}
-                className={adminInputClass}
-              >
-                <option value="">Choose a team...</option>
-                {(result ? [result.teamA] : undrawn).map((team) => (
-                  <option key={team.id} value={team.id}>
-                    {team.teamName} ({team.organizationName})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {isFinished ? (
-              <p className="rounded-xl bg-pale px-4 py-10 text-center text-sm text-text">
-                {matches.length === 0
-                  ? `The women's draw needs approved teams from at least two companies or universities.`
-                  : undrawn.length > 0
-                    ? `The draw is finished. Left without an opponent: ${undrawn.map((team) => team.teamName).join(", ")}.`
-                    : "The draw is finished. Every team has an opponent."}
-              </p>
-            ) : (
-              <>
-                <div aria-live="polite" className="min-h-28 text-center">
-                  {result ? (
-                    <div className="space-y-4">
-                      <p className="font-display text-3xl font-black text-night uppercase sm:text-4xl">
-                        {result.teamA.teamName}{" "}
-                        <span className="text-azure">vs</span>{" "}
-                        {result.teamB.teamName}
-                      </p>
-                      <div className="flex flex-wrap justify-center gap-2">
-                        <button
-                          type="button"
-                          onClick={clearResult}
-                          disabled={busy}
-                          className={adminPrimaryBtnClass}
-                        >
-                          Next Draw
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void undo(result)}
-                          disabled={busy}
-                          className={adminSecondaryBtnClass}
-                        >
-                          Undo
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      <button
-                        type="button"
-                        onClick={() => void handleSpin()}
-                        disabled={!selectedTeam || busy || spinning}
-                        className={`${adminPrimaryBtnClass} px-10 py-3 text-lg`}
-                      >
-                        {spinning ? "Spinning..." : "Spin the Wheel"}
-                      </button>
-                      <p className="text-sm text-slate">
-                        {selectedTeam
-                          ? `Drawing an opponent for ${selectedTeam.teamName}`
-                          : "Choose a team first"}
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                <DrawWheel
-                  items={opponents.map((team) => ({
-                    id: team.id,
-                    label: team.teamName,
-                  }))}
-                  rotation={rotation}
-                  spinMs={spinMs}
-                  winnerId={result?.teamB.id ?? null}
-                />
-              </>
-            )}
-          </section>
+        <>
+          {isFinished ? (
+            <p className="rounded-3xl bg-night px-6 py-10 text-center text-lg text-white">
+              {matches.length === 0
+                ? "The women's draw needs approved teams from at least two companies or universities."
+                : undrawn.length > 0
+                  ? `The draw is finished. Left without an opponent: ${undrawn.map((team) => team.teamName).join(", ")}.`
+                  : "The draw is finished. Every team has an opponent."}
+            </p>
+          ) : (
+            <DrawStage
+              title="Women's Draw"
+              progress={`${undrawn.length} team${undrawn.length === 1 ? "" : "s"} still to draw`}
+              teams={undrawn}
+              selectedId={teamId}
+              onSelect={setTeamId}
+              wheelItems={opponents.map((team) => ({
+                id: team.id,
+                label: team.teamName,
+              }))}
+              wheel={wheel}
+              winnerId={result?.teamB.id ?? null}
+              busy={busy}
+              onSpin={() => void handleSpin()}
+              result={
+                result && (
+                  <div className="big space-y-3 text-5xl break-words sm:text-6xl in-[:fullscreen]:text-8xl">
+                    <p>{result.teamA.teamName}</p>
+                    <p className="text-3xl text-amber-300">vs</p>
+                    <p>{result.teamB.teamName}</p>
+                  </div>
+                )
+              }
+              onNext={clearResult}
+              onUndo={() => result && void undo(result)}
+            />
+          )}
 
           <section className="rounded-2xl border border-azure/15 bg-white p-5 shadow-xs sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -224,7 +168,7 @@ export function WomensDraw() {
               {matches.length > 0 && (
                 <button
                   type="button"
-                  disabled={busy || spinning}
+                  disabled={locked}
                   onClick={() =>
                     void remove(
                       "?category=WOMENS",
@@ -258,7 +202,7 @@ export function WomensDraw() {
                     </span>
                     <button
                       type="button"
-                      disabled={busy || spinning}
+                      disabled={locked}
                       onClick={() => void undo(match)}
                       aria-label={`Undo ${match.teamA.teamName} vs ${match.teamB.teamName}`}
                       className="text-xs font-semibold text-azure underline hover:text-ocean disabled:opacity-50"
@@ -270,7 +214,7 @@ export function WomensDraw() {
               </ol>
             )}
           </section>
-        </div>
+        </>
       )}
     </div>
   );

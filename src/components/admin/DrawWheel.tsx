@@ -3,24 +3,32 @@
 import { useEffect, useRef, useState } from "react";
 import { prefersReducedMotion } from "@/lib/hooks";
 
-const SIZE = 500;
+const SIZE = 560;
 const CENTER = SIZE / 2;
-const RADIUS = 236;
+const RADIUS = 240;
+const RIM = 22;
+const BULBS = 24;
 
 /** Neighbours always differ: an odd wheel ends on its own color, so the last slice never matches the first. */
-const COLORS = ["#072a52", "#0b7fd1"];
+const COLORS = ["#0a4f8f", "#0b7fd1"];
 const ODD_LAST_COLOR = "#0a6fb8";
 
-function pointAt(angle: number, radius: number): string {
+export interface WheelItem {
+  id: string;
+  label: string;
+  color?: string;
+}
+
+function pointAt(angle: number, radius: number): [string, string] {
   const radians = ((angle - 90) * Math.PI) / 180;
   const x = CENTER + radius * Math.cos(radians);
   const y = CENTER + radius * Math.sin(radians);
-  return `${x.toFixed(2)} ${y.toFixed(2)}`;
+  return [x.toFixed(2), y.toFixed(2)];
 }
 
 function slicePath(start: number, end: number): string {
   const largeArc = end - start > 180 ? 1 : 0;
-  return `M ${CENTER} ${CENTER} L ${pointAt(start, RADIUS)} A ${RADIUS} ${RADIUS} 0 ${largeArc} 1 ${pointAt(end, RADIUS)} Z`;
+  return `M ${CENTER} ${CENTER} L ${pointAt(start, RADIUS).join(" ")} A ${RADIUS} ${RADIUS} 0 ${largeArc} 1 ${pointAt(end, RADIUS).join(" ")} Z`;
 }
 
 const SPIN_MS = 6000;
@@ -67,100 +75,138 @@ export function useWheelSpin() {
   };
 }
 
+export type WheelSpin = ReturnType<typeof useWheelSpin>;
+
 export function DrawWheel({
   items,
-  rotation,
-  spinMs,
+  wheel,
   winnerId,
 }: {
-  items: { id: string; label: string }[];
-  rotation: number;
-  /** How long the current turn takes; 0 to jump straight there. */
-  spinMs: number;
+  items: WheelItem[];
+  wheel: WheelSpin;
   winnerId: string | null;
 }) {
   const slice = items.length > 0 ? 360 / items.length : 360;
   // Short labels, such as places, have room for a bigger font than team names.
-  const maxFont = items.every((item) => item.label.length <= 3) ? 30 : 15;
-  const fontSize = Math.max(9, Math.min(maxFont, slice * (maxFont / 15) * 0.9));
-  const maxChars = 22;
+  const maxFont = items.every((item) => item.label.length <= 3) ? 34 : 18;
+  const fontSize = Math.max(9, Math.min(maxFont, slice * (maxFont / 15)));
+  const maxChars = 20;
 
   return (
-    <div className="relative mx-auto w-full max-w-[540px]">
-      <div
-        aria-hidden="true"
-        className="absolute top-0 left-1/2 z-10 h-0 w-0 -translate-x-1/2 border-x-[16px] border-t-[34px] border-x-transparent border-t-amber-400 drop-shadow"
-      />
+    <div className="mx-auto w-full max-w-[560px] in-[:fullscreen]:max-w-[80vh]">
       <svg
         viewBox={`0 0 ${SIZE} ${SIZE}`}
         role="img"
         aria-label={`Draw wheel: ${items.map((item) => item.label).join(", ")}`}
-        className="w-full pt-3"
+        className="w-full"
       >
+        <defs>
+          <linearGradient id="wheel-gold" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#fde68a" />
+            <stop offset="0.5" stopColor="#d99a1c" />
+            <stop offset="1" stopColor="#fcd34d" />
+          </linearGradient>
+        </defs>
+
+        <circle
+          cx={CENTER}
+          cy={CENTER}
+          r={RADIUS + RIM / 2}
+          fill="#04162e"
+          stroke="url(#wheel-gold)"
+          strokeWidth={RIM}
+        />
+        {Array.from({ length: BULBS }, (_, index) => {
+          const [cx, cy] = pointAt((index * 360) / BULBS, RADIUS + RIM / 2);
+          return (
+            <circle
+              key={index}
+              cx={cx}
+              cy={cy}
+              r={5}
+              fill="#fffbeb"
+              className={wheel.spinning ? "animate-bulb" : undefined}
+              style={{ animationDelay: `${(index % 2) * -0.25}s` }}
+            />
+          );
+        })}
+
         <g
           style={{
-            transform: `rotate(${rotation}deg)`,
+            transform: `rotate(${wheel.rotation}deg)`,
             transformOrigin: "center",
             transformBox: "view-box",
-            transition: `transform ${spinMs}ms cubic-bezier(0.12, 0.75, 0.1, 1)`,
+            transition: `transform ${wheel.spinMs}ms cubic-bezier(0.12, 0.75, 0.1, 1)`,
           }}
         >
-          <circle cx={CENTER} cy={CENTER} r={RADIUS + 8} fill="#04162e" />
-          {items.length === 0 && (
-            <circle cx={CENTER} cy={CENTER} r={RADIUS} fill="#bfe9ff" />
-          )}
+          <circle cx={CENTER} cy={CENTER} r={RADIUS} fill="#072a52" />
           {items.map((item, index) => {
+            const isWinner = item.id === winnerId;
             const isOddLast =
               items.length > 1 &&
               items.length % 2 === 1 &&
               index === items.length - 1;
-            const fill =
-              item.id === winnerId
-                ? "#fbbf24"
-                : isOddLast
-                  ? ODD_LAST_COLOR
-                  : COLORS[index % 2];
-            const name =
+            const fill = isWinner
+              ? "#fbbf24"
+              : (item.color ?? (isOddLast ? ODD_LAST_COLOR : COLORS[index % 2]));
+            const label =
               item.label.length > maxChars
                 ? `${item.label.slice(0, maxChars - 1)}…`
                 : item.label;
 
             return (
-              <g key={item.id}>
+              <g key={item.id} opacity={winnerId && !isWinner ? 0.4 : 1}>
                 {items.length === 1 ? (
                   <circle cx={CENTER} cy={CENTER} r={RADIUS} fill={fill} />
                 ) : (
                   <path
                     d={slicePath(index * slice, (index + 1) * slice)}
                     fill={fill}
-                    stroke="#c9f1ff"
-                    strokeWidth={1.5}
+                    stroke="#ffffff"
+                    strokeOpacity={0.75}
+                    strokeWidth={2}
                   />
                 )}
                 {/* Runs from the rim towards the middle, along the center of the slice. */}
                 <text
                   transform={`rotate(${(index + 0.5) * slice - 90} ${CENTER} ${CENTER})`}
-                  x={CENTER + RADIUS - 14}
+                  x={CENTER + RADIUS - 22}
                   y={CENTER}
                   textAnchor="end"
                   dominantBaseline="central"
                   fontSize={fontSize}
                   fontWeight={700}
-                  fill={item.id === winnerId ? "#04162e" : "#ffffff"}
+                  fill={isWinner ? "#04162e" : "#ffffff"}
                 >
-                  {name}
+                  {label}
                 </text>
               </g>
             );
           })}
         </g>
+
         <circle
           cx={CENTER}
           cy={CENTER}
-          r={34}
+          r={62}
+          fill="#ffffff"
+          stroke="url(#wheel-gold)"
+          strokeWidth={7}
+        />
+        <image
+          href="/images/fit-sixes-mark.webp"
+          x={CENTER - 44}
+          y={CENTER - 37}
+          width={88}
+          height={74}
+        />
+        {/* Pointer */}
+        <path
+          d={`M ${CENTER - 20} 3 H ${CENTER + 20} L ${CENTER} 52 Z`}
           fill="#ffffff"
           stroke="#04162e"
-          strokeWidth={6}
+          strokeWidth={4}
+          strokeLinejoin="round"
         />
       </svg>
     </div>

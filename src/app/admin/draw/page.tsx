@@ -27,17 +27,17 @@ export default function AdminDrawPage() {
         </p>
       </div>
 
-      <div className="flex gap-2">
+      <div className="inline-flex rounded-xl border border-azure/20 bg-white p-1">
         {WINNER_DIVISION_OPTIONS.map((option) => (
           <button
             key={option.value}
             type="button"
             aria-pressed={category === option.value}
             onClick={() => setCategory(option.value)}
-            className={`rounded-lg border px-5 py-2 text-sm font-semibold ${
+            className={`rounded-lg px-6 py-2 text-sm font-semibold transition ${
               category === option.value
-                ? "border-azure bg-azure text-white"
-                : "border-azure/25 bg-white text-text hover:bg-pale"
+                ? "bg-night text-white"
+                : "text-text hover:bg-pale"
             }`}
           >
             {option.label} Draw
