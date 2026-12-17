@@ -9,10 +9,10 @@ import {
 } from "@/components/admin/AdminUi";
 import { DrawStage } from "@/components/admin/DrawStage";
 import { useWheelSpin } from "@/components/admin/DrawWheel";
-import { GroupBoard } from "@/components/admin/GroupBoard";
 import {
   GROUPS,
-  KnockoutBracket,
+  KnockoutFinals,
+  KnockoutGroups,
   groupOf,
   matchNumber,
   opponentPlace,
@@ -34,27 +34,29 @@ function PlaceResult({
   const opponent = draw.drawn.find((entry) => entry.place === otherPlace)?.team;
 
   return (
-    <div className="space-y-5">
-      <p className="big text-[clamp(2.25rem,13cqi,6rem)] break-words">
+    <div className="space-y-4">
+      <p className="big text-[clamp(2rem,13cqi,4rem)] break-words">
         {team.teamName}
       </p>
-      <p
-        className="big mx-auto grid size-40 place-items-center rounded-3xl border-4 border-amber-300 text-8xl in-[:fullscreen]:size-56 in-[:fullscreen]:text-9xl"
-        style={{ background: group.color }}
-      >
-        {place}
-      </p>
-      <div>
-        <p className="text-lg text-ice">
-          Ground {group.ground} · Match {matchNumber(place)}
+      <div className="flex items-center justify-center gap-4 text-left">
+        <p
+          className="big grid size-28 shrink-0 place-items-center rounded-2xl border-4 border-amber-300 text-7xl @min-[440px]:size-36 @min-[440px]:text-8xl"
+          style={{ background: group.color }}
+        >
+          {place}
         </p>
-        <p className="mt-1 text-2xl font-semibold break-words">
-          {opponent
-            ? `vs ${opponent.teamName}`
-            : draw.openPlaces.includes(otherPlace)
-              ? `vs ${otherPlace}, not drawn yet`
-              : "No opponent in the first match (bye)"}
-        </p>
+        <div className="min-w-0">
+          <p className="text-base text-ice">
+            Ground {group.ground} · Match {matchNumber(place)}
+          </p>
+          <p className="mt-1 text-xl font-semibold break-words">
+            {opponent
+              ? `vs ${opponent.teamName}`
+              : draw.openPlaces.includes(otherPlace)
+                ? `vs ${otherPlace}, not drawn yet`
+                : "No opponent in the first match (bye)"}
+          </p>
+        </div>
       </div>
     </div>
   );
@@ -153,76 +155,73 @@ export function MensGroupDraw() {
       `Take ${team.teamName} out of ${place}? The team can be drawn again.`,
     );
 
+  const clearAll = drawn.length > 0 && (
+    <button
+      type="button"
+      disabled={locked}
+      onClick={() =>
+        void remove(
+          "",
+          `Clear the whole men's draw (${drawn.length} teams)? This cannot be undone.`,
+        )
+      }
+      className="text-sm font-semibold text-ice underline hover:text-white focus-visible:outline-white disabled:opacity-50"
+    >
+      Clear all
+    </button>
+  );
+  const groups = (
+    <KnockoutGroups
+      state={draw}
+      highlightPlace={result?.place ?? null}
+      disabled={locked}
+      onUndo={(team, place) => void undo(team, place)}
+    />
+  );
+
   return (
-    <div className="space-y-6">
+    // Wider than the rest of the page, to fit the knockout beside the wheel.
+    <div className="space-y-6 xl:mx-[max(50%-50vw+1.5rem,50%-900px)]">
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
 
       {isFinished ? (
-        <p className="rounded-3xl bg-night px-6 py-10 text-center text-lg text-white">
-          {total === 0
-            ? "There are no approved men's teams to draw yet."
-            : undrawnTeams.length > 0
-              ? `All 32 places are taken. Left without a place: ${undrawnTeams.map((team) => team.teamName).join(", ")}.`
-              : `The draw is finished. All ${total} teams have a place.`}
-        </p>
+        <section
+          aria-label="Men's Draw"
+          className="space-y-5 rounded-3xl bg-night p-5 text-white sm:p-7"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-lg">
+              {total === 0
+                ? "There are no approved men's teams to draw yet."
+                : undrawnTeams.length > 0
+                  ? `All 32 places are taken. Left without a place: ${undrawnTeams.map((team) => team.teamName).join(", ")}.`
+                  : `The draw is finished. All ${total} teams have a place.`}
+            </p>
+            {clearAll}
+          </div>
+          {groups}
+        </section>
       ) : (
-        // Wider than the rest of the page, to fit the groups beside the wheel.
-        <div className="xl:mx-[max(50%-50vw+1.5rem,50%-900px)]">
-          <DrawStage
-            title="Men's Draw"
-            progress={progress}
-            teams={undrawnTeams}
-            selectedId={teamId}
-            onSelect={setTeamId}
-            wheelItems={places.map((place) => ({ id: place, label: place }))}
-            wheel={wheel}
-            winnerId={result?.place ?? null}
-            busy={busy}
-            onSpin={() => void handleSpin()}
-            result={result && <PlaceResult result={result} draw={draw} />}
-            onNext={clearResult}
-            onUndo={() => result && void undo(result.team, result.place)}
-            board={
-              <GroupBoard state={draw} highlightPlace={result?.place ?? null} />
-            }
-          />
-        </div>
+        <DrawStage
+          title="Men's Draw"
+          progress={progress}
+          teams={undrawnTeams}
+          selectedId={teamId}
+          onSelect={setTeamId}
+          wheelItems={places.map((place) => ({ id: place, label: place }))}
+          wheel={wheel}
+          winnerId={result?.place ?? null}
+          busy={busy}
+          onSpin={() => void handleSpin()}
+          result={result && <PlaceResult result={result} draw={draw} />}
+          onNext={clearResult}
+          onUndo={() => result && void undo(result.team, result.place)}
+          board={groups}
+          actions={clearAll}
+        />
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="font-display text-2xl font-extrabold text-text uppercase">
-            Knockout Draw
-          </h2>
-          <p className="text-sm text-slate">
-            {total > 0 && total < 32
-              ? `There are ${total} teams for 32 places, so the last places of the groups stay empty (${32 - total} byes). Each team you add and approve fills one.`
-              : progress}
-          </p>
-        </div>
-        {drawn.length > 0 && (
-          <button
-            type="button"
-            disabled={locked}
-            onClick={() =>
-              void remove(
-                "",
-                `Clear the whole men's draw (${drawn.length} teams)? This cannot be undone.`,
-              )
-            }
-            className="text-sm font-semibold text-rose-700 underline hover:text-rose-950 disabled:opacity-50"
-          >
-            Clear all
-          </button>
-        )}
-      </div>
-
-      <KnockoutBracket
-        state={draw}
-        highlightPlace={result?.place ?? null}
-        disabled={locked}
-        onUndo={(team, place) => void undo(team, place)}
-      />
+      <KnockoutFinals />
     </div>
   );
 }
