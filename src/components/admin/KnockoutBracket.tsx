@@ -16,24 +16,27 @@ export const GROUPS: Record<
 
 export const groupOf = (place: string) => place.charAt(0) as GroupCode;
 
-/** Position 1 plays 8, 2 plays 7, 3 plays 6 and 4 plays 5. */
-export const opponentPlace = (place: string) =>
-  `${groupOf(place)}${9 - Number(place.charAt(1))}`;
+/** Position 1 plays 2, 3 plays 4, 5 plays 6 and 7 plays 8. */
+export const matchNumber = (place: string) =>
+  Math.ceil(Number(place.charAt(1)) / 2);
 
-export const matchNumber = (place: string) => {
+export const opponentPlace = (place: string) => {
   const position = Number(place.charAt(1));
-  return Math.min(position, 9 - position);
+  return `${groupOf(place)}${position % 2 === 0 ? position - 1 : position + 1}`;
 };
 
 type Side = { place: string; team?: DrawTeam; isBye: boolean };
 
-/** Who reaches the group semi final: known already when the opponent is a bye. */
-function semiFinalist([first, second]: Side[], match: number) {
-  if (first.isBye && second.isBye) return <Muted>Bye</Muted>;
-  if (first.isBye && second.team) return second.team.teamName;
-  if (second.isBye && first.team) return first.team.teamName;
+/**
+ * Who comes out of a match: null when both sides are empty, and already known when only one is.
+ * An empty side can last until the group final, because the empty places are at the end of a group.
+ */
+function winnerOf(first: ReactNode, second: ReactNode, match: number) {
+  if (!first || !second) return first || second;
   return <Muted>Winner of Match {match}</Muted>;
 }
+
+const NO_OPPONENT = "Bye (no opponent)";
 
 function Muted({ children }: { children: ReactNode }) {
   return <span className="font-normal text-slate">{children}</span>;
@@ -54,10 +57,10 @@ function LaterMatch({
         Match {match}
       </p>
       <p className="border-b border-azure/10 px-2.5 py-1.5 leading-tight font-semibold break-words text-text">
-        {first}
+        {first ?? <Muted>{NO_OPPONENT}</Muted>}
       </p>
       <p className="px-2.5 py-1.5 leading-tight font-semibold break-words text-text">
-        {second}
+        {second ?? <Muted>{NO_OPPONENT}</Muted>}
       </p>
     </div>
   );
@@ -133,18 +136,28 @@ export function KnockoutBracket({
           </button>
         </>
       ) : (
-        <Muted>{isBye ? "Bye (no opponent)" : "Not drawn yet"}</Muted>
+        <Muted>{isBye ? NO_OPPONENT : "Not drawn yet"}</Muted>
       )}
     </div>
   );
 
   const renderGroup = (code: GroupCode) => {
     const { ground, color } = GROUPS[code];
-    const matches = [1, 2, 3, 4].map((position) => [
+    const matches = [1, 3, 5, 7].map((position) => [
       getSide(`${code}${position}`),
-      getSide(`${code}${9 - position}`),
+      getSide(`${code}${position + 1}`),
     ]);
     const drawnCount = matches.flat().filter((side) => side.team).length;
+    const semiFinalists = matches.map((sides, index) => {
+      const [first, second] = sides.map(({ place, team, isBye }) =>
+        isBye ? null : (team?.teamName ?? <Muted>Team in {place}</Muted>),
+      );
+      return winnerOf(first, second, index + 1);
+    });
+    const finalists = [
+      winnerOf(semiFinalists[0], semiFinalists[1], 5),
+      winnerOf(semiFinalists[2], semiFinalists[3], 6),
+    ];
 
     return (
       <section
@@ -194,15 +207,15 @@ export function KnockoutBracket({
           <div className="self-center sm:col-start-3 sm:row-span-2 sm:row-start-2">
             <LaterMatch
               match={5}
-              first={semiFinalist(matches[0], 1)}
-              second={semiFinalist(matches[1], 2)}
+              first={semiFinalists[0]}
+              second={semiFinalists[1]}
             />
           </div>
           <div className="self-center sm:col-start-3 sm:row-span-2 sm:row-start-4">
             <LaterMatch
               match={6}
-              first={semiFinalist(matches[2], 3)}
-              second={semiFinalist(matches[3], 4)}
+              first={semiFinalists[2]}
+              second={semiFinalists[3]}
             />
           </div>
 
@@ -216,8 +229,8 @@ export function KnockoutBracket({
           <div className="relative self-center sm:col-start-5 sm:row-span-4 sm:row-start-2">
             <LaterMatch
               match={7}
-              first={<Muted>Winner of Match 5</Muted>}
-              second={<Muted>Winner of Match 6</Muted>}
+              first={finalists[0]}
+              second={finalists[1]}
             />
             <p
               className="mt-3 rounded-lg px-2 py-1.5 text-center text-sm font-bold text-white sm:absolute sm:inset-x-0 sm:top-full"
