@@ -27,6 +27,7 @@ export function DrawStage({
   result,
   onNext,
   onUndo,
+  board,
 }: {
   title: string;
   progress: string;
@@ -42,6 +43,8 @@ export function DrawStage({
   result: ReactNode | null;
   onNext: () => void;
   onUndo: () => void;
+  /** What is drawn so far: beside the wheel on a wide screen, under it on a small one. */
+  board?: ReactNode;
 }) {
   const stageRef = useRef<HTMLElement>(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -71,7 +74,7 @@ export function DrawStage({
     <section
       ref={stageRef}
       aria-label={title}
-      className="flex flex-col gap-5 overflow-auto rounded-3xl bg-night bg-[radial-gradient(circle_at_30%_0%,#0c5fa8_0%,#072a52_38%,#04162e_75%)] p-5 text-white shadow-lg sm:p-7 [&:fullscreen]:rounded-none [&:fullscreen]:p-10"
+      className="@container flex flex-col gap-5 overflow-auto rounded-3xl bg-night bg-[radial-gradient(circle_at_30%_0%,#0c5fa8_0%,#072a52_38%,#04162e_75%)] p-5 text-white shadow-lg sm:p-7 [&:fullscreen]:rounded-none [&:fullscreen]:p-10"
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -83,7 +86,13 @@ export function DrawStage({
         </button>
       </header>
 
-      <div className="grid flex-1 items-center gap-5 min-[560px]:grid-cols-2 lg:gap-8">
+      <div
+        className={`grid flex-1 items-center gap-5 @min-[480px]:grid-cols-2 @min-[900px]:gap-8 ${
+          board
+            ? "@min-[1120px]:grid-cols-[minmax(0,1.1fr)_minmax(0,0.8fr)_minmax(0,1.4fr)]"
+            : ""
+        }`}
+      >
         <DrawWheel
           items={wheelItems}
           rotation={wheel.rotation}
@@ -91,7 +100,7 @@ export function DrawStage({
           winnerId={winnerId}
         />
 
-        <div aria-live="polite" className="min-w-0">
+        <div aria-live="polite" className="@container min-w-0">
           {result ? (
             <div className="animate-reveal space-y-7 text-center">
               {result}
@@ -117,7 +126,7 @@ export function DrawStage({
           ) : wheel.spinning ? (
             <div className="text-center">
               <p className="text-lg text-ice">Drawing for</p>
-              <p className="big mt-3 text-5xl break-words in-[:fullscreen]:text-7xl">
+              <p className="big mt-3 text-[clamp(2.25rem,13cqi,4.5rem)] break-words">
                 {selectedTeam?.teamName}
               </p>
             </div>
@@ -127,7 +136,7 @@ export function DrawStage({
                 <legend className="mb-3 text-lg font-semibold">
                   Choose a team
                 </legend>
-                <div className="grid max-h-[440px] scheme-dark grid-cols-1 gap-2 overflow-y-auto p-1 lg:grid-cols-2 in-[:fullscreen]:max-h-[62vh]">
+                <div className="grid max-h-[440px] scheme-dark grid-cols-1 gap-2 overflow-y-auto p-1 @md:grid-cols-2 in-[:fullscreen]:max-h-[62vh]">
                   {teams.map((team) => {
                     const isSelected = team.id === selectedId;
                     return (
@@ -167,7 +176,7 @@ export function DrawStage({
                 type="button"
                 onClick={handleSpin}
                 disabled={!selectedTeam || locked}
-                className={`${goldButton} w-full max-lg:px-4 max-lg:text-xl`}
+                className={`${goldButton} w-full @max-md:px-4 @max-md:text-xl`}
               >
                 {selectedTeam
                   ? `Spin for ${selectedTeam.teamName}`
@@ -176,6 +185,12 @@ export function DrawStage({
             </div>
           )}
         </div>
+
+        {board && (
+          <div className="@container @min-[480px]:col-span-2 @min-[1120px]:col-span-1">
+            {board}
+          </div>
+        )}
       </div>
     </section>
   );

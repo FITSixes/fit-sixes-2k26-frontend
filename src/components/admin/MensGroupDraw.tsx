@@ -9,6 +9,7 @@ import {
 } from "@/components/admin/AdminUi";
 import { DrawStage } from "@/components/admin/DrawStage";
 import { useWheelSpin } from "@/components/admin/DrawWheel";
+import { GroupBoard } from "@/components/admin/GroupBoard";
 import {
   GROUPS,
   KnockoutBracket,
@@ -34,7 +35,7 @@ function PlaceResult({
 
   return (
     <div className="space-y-5">
-      <p className="big text-5xl break-words sm:text-6xl in-[:fullscreen]:text-8xl">
+      <p className="big text-[clamp(2.25rem,13cqi,6rem)] break-words">
         {team.teamName}
       </p>
       <p
@@ -165,21 +166,27 @@ export function MensGroupDraw() {
               : `The draw is finished. All ${total} teams have a place.`}
         </p>
       ) : (
-        <DrawStage
-          title="Men's Draw"
-          progress={progress}
-          teams={undrawnTeams}
-          selectedId={teamId}
-          onSelect={setTeamId}
-          wheelItems={places.map((place) => ({ id: place, label: place }))}
-          wheel={wheel}
-          winnerId={result?.place ?? null}
-          busy={busy}
-          onSpin={() => void handleSpin()}
-          result={result && <PlaceResult result={result} draw={draw} />}
-          onNext={clearResult}
-          onUndo={() => result && void undo(result.team, result.place)}
-        />
+        // Wider than the rest of the page, to fit the groups beside the wheel.
+        <div className="xl:mx-[max(50%-50vw+1.5rem,50%-900px)]">
+          <DrawStage
+            title="Men's Draw"
+            progress={progress}
+            teams={undrawnTeams}
+            selectedId={teamId}
+            onSelect={setTeamId}
+            wheelItems={places.map((place) => ({ id: place, label: place }))}
+            wheel={wheel}
+            winnerId={result?.place ?? null}
+            busy={busy}
+            onSpin={() => void handleSpin()}
+            result={result && <PlaceResult result={result} draw={draw} />}
+            onNext={clearResult}
+            onUndo={() => result && void undo(result.team, result.place)}
+            board={
+              <GroupBoard state={draw} highlightPlace={result?.place ?? null} />
+            }
+          />
+        </div>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">

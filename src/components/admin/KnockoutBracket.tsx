@@ -25,7 +25,18 @@ export const opponentPlace = (place: string) => {
   return `${groupOf(place)}${position % 2 === 0 ? position - 1 : position + 1}`;
 };
 
+/** The two positions of each first match in a group. */
+export const MATCH_PLACES = [1, 3, 5, 7].map((position) => [
+  position,
+  position + 1,
+]);
+
 type Side = { place: string; team?: DrawTeam; isBye: boolean };
+
+export function getSide(state: GroupDrawState, place: string): Side {
+  const team = state.drawn.find((entry) => entry.place === place)?.team;
+  return { place, team, isBye: !team && !state.openPlaces.includes(place) };
+}
 
 /**
  * Who comes out of a match: null when both sides are empty, and already known when only one is.
@@ -97,13 +108,6 @@ export function KnockoutBracket({
   disabled: boolean;
   onUndo: (team: DrawTeam, place: string) => void;
 }) {
-  const teamAt = new Map(state.drawn.map((entry) => [entry.place, entry.team]));
-  const getSide = (place: string): Side => ({
-    place,
-    team: teamAt.get(place),
-    isBye: !teamAt.has(place) && !state.openPlaces.includes(place),
-  });
-
   const renderSide = ({ place, team, isBye }: Side) => (
     <div
       key={place}
@@ -143,10 +147,9 @@ export function KnockoutBracket({
 
   const renderGroup = (code: GroupCode) => {
     const { ground, color } = GROUPS[code];
-    const matches = [1, 3, 5, 7].map((position) => [
-      getSide(`${code}${position}`),
-      getSide(`${code}${position + 1}`),
-    ]);
+    const matches = MATCH_PLACES.map((positions) =>
+      positions.map((position) => getSide(state, `${code}${position}`)),
+    );
     const drawnCount = matches.flat().filter((side) => side.team).length;
     const semiFinalists = matches.map((sides, index) => {
       const [first, second] = sides.map(({ place, team, isBye }) =>
