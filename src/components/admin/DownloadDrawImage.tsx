@@ -2,17 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { GroupDrawState } from "@/lib/types";
-import {
-  KnockoutFinals,
-  KnockoutGroups,
-} from "@/components/admin/KnockoutBracket";
+import { KnockoutGroups } from "@/components/admin/KnockoutBracket";
 
 const IMAGE_WIDTH = 2000;
 /** Each pixel of the layout becomes 2 × 2 pixels in the file: 4000 px wide. */
 const PIXEL_RATIO = 2;
 const FILE_NAME = "fit-sixes-2k26-mens-knockout-draw.png";
 
-/** Saves the men's knockout draw as a high resolution PNG. It only reads the draw. */
+/** Saves the men's group brackets as a high resolution PNG, in black and white. It only reads the draw. */
 export function DownloadDrawImage({
   state,
   className,
@@ -102,8 +99,8 @@ export function DownloadDrawImage({
               disabled
               onUndo={() => undefined}
               showUndo={false}
+              monochrome
             />
-            <KnockoutFinals />
           </div>
         </div>
       )}
