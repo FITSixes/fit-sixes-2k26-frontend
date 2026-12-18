@@ -103,11 +103,14 @@ export function KnockoutGroups({
   highlightPlace,
   disabled,
   onUndo,
+  showUndo = true,
 }: {
   state: GroupDrawState;
   highlightPlace: string | null;
   disabled: boolean;
   onUndo: (team: DrawTeam, place: string) => void;
+  /** Off for the downloaded image. */
+  showUndo?: boolean;
 }) {
   const renderSide = ({ place, team, isBye }: Side) => (
     <div
@@ -129,16 +132,18 @@ export function KnockoutGroups({
           <span className="min-w-0 flex-1 leading-tight font-semibold break-words text-text">
             {team.teamName}
           </span>
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => onUndo(team, place)}
-            aria-label={`Undo ${team.teamName} in ${place}`}
-            title="Undo"
-            className="grid size-5 shrink-0 place-items-center rounded text-lg leading-none text-slate hover:bg-rose-100 hover:text-rose-700 disabled:opacity-40"
-          >
-            &times;
-          </button>
+          {showUndo && (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => onUndo(team, place)}
+              aria-label={`Undo ${team.teamName} in ${place}`}
+              title="Undo"
+              className="grid size-5 shrink-0 place-items-center rounded text-lg leading-none text-slate hover:bg-rose-100 hover:text-rose-700 disabled:opacity-40"
+            >
+              &times;
+            </button>
+          )}
         </>
       ) : (
         <Muted>{isBye ? NO_OPPONENT : "Not drawn yet"}</Muted>
