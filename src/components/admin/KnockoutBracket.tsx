@@ -104,6 +104,7 @@ export function KnockoutGroups({
   disabled,
   onUndo,
   showUndo = true,
+  monochrome = false,
 }: {
   state: GroupDrawState;
   highlightPlace: string | null;
@@ -111,7 +112,12 @@ export function KnockoutGroups({
   onUndo: (team: DrawTeam, place: string) => void;
   /** Off for the downloaded image. */
   showUndo?: boolean;
+  /** Black and white, for the downloaded image. */
+  monochrome?: boolean;
 }) {
+  const colorOf = (code: GroupCode) =>
+    monochrome ? "#111111" : GROUPS[code].color;
+
   const renderSide = ({ place, team, isBye }: Side) => (
     <div
       key={place}
@@ -122,7 +128,7 @@ export function KnockoutGroups({
       <span
         className="w-7 shrink-0 rounded py-0.5 text-center text-xs font-bold text-white"
         style={{
-          background: isBye ? "#7d95a8" : GROUPS[groupOf(place)].color,
+          background: isBye ? "#8a8a8a" : colorOf(groupOf(place)),
         }}
       >
         {place}
@@ -152,7 +158,8 @@ export function KnockoutGroups({
   );
 
   const renderGroup = (code: GroupCode) => {
-    const { ground, color } = GROUPS[code];
+    const { ground } = GROUPS[code];
+    const color = colorOf(code);
     const matches = MATCH_PLACES.map((positions) =>
       positions.map((position) => getSide(state, `${code}${position}`)),
     );
@@ -254,7 +261,7 @@ export function KnockoutGroups({
   };
 
   return (
-    <div className="@container">
+    <div className={`@container ${monochrome ? "grayscale" : ""}`}>
       <div className="grid gap-4 @min-[820px]:grid-cols-2">
         {(Object.keys(GROUPS) as GroupCode[]).map(renderGroup)}
       </div>
@@ -262,23 +269,21 @@ export function KnockoutGroups({
   );
 }
 
-/** The group winners' semi finals and the final. */
+/** The semi finals and the final. The semi final teams are left empty until they are known. */
 export function KnockoutFinals() {
-  const semiFinal = (number: number, groups: GroupCode[]) => (
+  const emptySlot = (
+    <span
+      aria-label="To be decided"
+      className="h-8 w-36 rounded-md border border-dashed border-white/40 bg-white/5"
+    />
+  );
+  const semiFinal = (number: number) => (
     <div className="flex-1 rounded-xl border border-white/20 bg-white/8 p-4 text-center">
       <p className="big text-2xl">Semi Final {number}</p>
       <p className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-sm font-semibold">
-        {groups.map((code, index) => (
-          <span key={code} className="contents">
-            {index > 0 && <span className="text-ice">vs</span>}
-            <span
-              className="rounded-md px-2.5 py-1"
-              style={{ background: GROUPS[code].color }}
-            >
-              Group {code} Winner
-            </span>
-          </span>
-        ))}
+        {emptySlot}
+        <span className="text-ice">vs</span>
+        {emptySlot}
       </p>
     </div>
   );
@@ -288,12 +293,12 @@ export function KnockoutFinals() {
       aria-label="Semi finals and final"
       className="flex flex-col items-stretch gap-4 rounded-3xl bg-night bg-[radial-gradient(circle_at_50%_0%,#0c5fa8_0%,#072a52_45%,#04162e_85%)] p-6 text-white lg:flex-row lg:items-center"
     >
-      {semiFinal(1, ["A", "B"])}
+      {semiFinal(1)}
       <div className="order-last rounded-2xl bg-[linear-gradient(135deg,#fde68a,#f0b429_50%,#fcd34d)] px-10 py-6 text-center text-night lg:order-none">
         <p className="big text-5xl">Final</p>
         <p className="mt-2 text-sm font-semibold">SF1 Winner vs SF2 Winner</p>
       </div>
-      {semiFinal(2, ["C", "D"])}
+      {semiFinal(2)}
     </section>
   );
 }
