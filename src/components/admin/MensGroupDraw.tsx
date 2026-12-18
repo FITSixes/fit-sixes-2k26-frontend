@@ -7,6 +7,7 @@ import {
   ErrorBanner,
   LoadingState,
 } from "@/components/admin/AdminUi";
+import { DownloadDrawImage } from "@/components/admin/DownloadDrawImage";
 import { DrawStage } from "@/components/admin/DrawStage";
 import { useWheelSpin } from "@/components/admin/DrawWheel";
 import {
@@ -170,6 +171,18 @@ export function MensGroupDraw() {
       Clear all
     </button>
   );
+  const download = drawn.length > 0 && (
+    <DownloadDrawImage
+      state={draw}
+      className="rounded-xl border border-white/30 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-white disabled:cursor-wait disabled:opacity-60"
+    />
+  );
+  const actions = (
+    <>
+      {clearAll}
+      {download}
+    </>
+  );
   const groups = (
     <KnockoutGroups
       state={draw}
@@ -197,7 +210,9 @@ export function MensGroupDraw() {
                   ? `All 32 places are taken. Left without a place: ${undrawnTeams.map((team) => team.teamName).join(", ")}.`
                   : `The draw is finished. All ${total} teams have a place.`}
             </p>
-            {clearAll}
+            <div className="flex flex-wrap items-center gap-5">
+              {actions}
+            </div>
           </div>
           {groups}
         </section>
@@ -217,7 +232,7 @@ export function MensGroupDraw() {
           onNext={clearResult}
           onUndo={() => result && void undo(result.team, result.place)}
           board={groups}
-          actions={clearAll}
+          actions={actions}
         />
       )}
 
